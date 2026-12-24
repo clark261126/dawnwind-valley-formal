@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dawnwind Valley · v0.4</title>
+  <title>Dawnwind Valley · v0.5</title>
   <style>
     /* =========================================================================
        BASE & HUD STYLES (完全离线，无外部字体或样式依赖)
@@ -858,6 +858,14 @@
             <span class="help-row-desc">隐藏 / 恢复全部 HUD（拍照）</span>
           </div>
           <div class="help-row">
+            <span><span class="keycap">T</span> <span class="keycap">C</span> <span class="keycap">M</span></span>
+            <span class="help-row-desc">昼夜切换 / 空中相机 / 全图</span>
+          </div>
+          <div class="help-row">
+            <span><span class="keycap">R</span> <span class="keycap">G</span></span>
+            <span class="help-row-desc">召唤越野 Rover（Space 漂移蓄力）/ Grand Prix 计时赛</span>
+          </div>
+          <div class="help-row">
             <span><span class="keycap">Esc</span></span>
             <span class="help-row-desc">暂停 / 恢复（或关闭面板）</span>
           </div>
@@ -1536,6 +1544,10 @@
             float f1 = 1.0 - max(dot(N, V), 0.0);
             float rim = f1 * f1 * f1 * 0.14;
             vec3 lit = vColor * (hemi * 0.64 + sunColor * diff * 0.85) + vec3(1.0, 0.9, 0.72) * rim;
+            // v0.5: moonlit night grading driven by sun elevation
+            float dayF = clamp(uSunDir.y * 2.4 + 0.35, 0.0, 1.0);
+            vec3 nightLit = vColor * vec3(0.16, 0.20, 0.34) * (0.55 + diff * 0.5);
+            lit = mix(nightLit, lit, dayF);
             lit = mix(lit, vColor * 1.25, uEmissive);
 
             float dist = length(uCamPos - vWorldPos);
@@ -1644,6 +1656,24 @@
             col = mix(col, zenithCol, h * sh);
             if (d.y < 0.0) {
               col = mix(horizonCol, belowCol, clamp(-d.y * 4.0, 0.0, 1.0));
+            }
+            // v0.5 day/night: darken sky, stars and moon as the sun sets
+            float dayF = clamp(uSunDir.y * 2.4 + 0.35, 0.0, 1.0);
+            float duskF = clamp(1.0 - abs(uSunDir.y) * 3.0, 0.0, 1.0);
+            vec3 nightCol = mix(vec3(0.10, 0.14, 0.26), vec3(0.02, 0.04, 0.12), sh);
+            col = mix(nightCol, col, dayF);
+            col += vec3(0.55, 0.22, 0.08) * duskF * (1.0 - sh) * 0.55;
+            if (dayF < 0.55 && d.y > 0.02) {
+              vec2 suv = d.xz / (d.y + 0.35) * 14.0;
+              float star = step(0.992, hash21(floor(suv)));
+              float twinkle = 0.65 + 0.35 * sin(uTime * 2.0 + hash21(floor(suv) + 7.0) * 40.0);
+              col += vec3(0.9, 0.94, 1.0) * star * twinkle * (0.55 - dayF) * 1.6;
+              vec3 moonDir = normalize(vec3(-uSunDir.x, max(-uSunDir.y, 0.25), -uSunDir.z));
+              float moonCos = max(dot(d, moonDir), 0.0);
+              float moonDisc = smoothstep(0.9982, 0.9990, moonCos);
+              float moonHalo = pow(moonCos, 90.0) * 0.22;
+              col += vec3(0.75, 0.82, 0.95) * moonHalo * (1.0 - dayF);
+              col = mix(col, vec3(0.93, 0.95, 0.98), moonDisc * (1.0 - dayF));
             }
 
             float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
@@ -4053,12 +4083,13 @@
           WorldProps.build(Renderer.gl, false);
           Player.init(Renderer.gl, false);
           HUD.init();
+          Extra.init(Renderer.gl);
 
           this._bindEvents();
           this._handleResize();
 
           this.lastTime = performance.now();
-          HUD.showToast('欢迎来到晨风观景崖 · Dawnwind Valley v0.4');
+          HUD.showToast('欢迎来到晨风观景崖 · Dawnwind Valley v0.5 · R Rover / G 计时赛');
           this.rafId = requestAnimationFrame((t) => this._loop(t));
         } catch (err) {
           console.error(err);
@@ -4185,7 +4216,9 @@
           if (e.code === 'Escape') {
             e.preventDefault();
             if (!e.repeat) {
-              if (this.helpOpen) {
+              if (Extra.mapOpen) {
+                Extra.toggleMap();
+              } else if (this.helpOpen) {
                 this.setHelpOpen(false);
               } else {
                 this.setPaused(!this.paused);
@@ -4215,10 +4248,15 @@
           // Ignore gameplay movement / jump keys while paused or reading Help
           if (this.paused || this.helpOpen) return;
 
+          if (!e.repeat && Extra.handleKey(e.code)) {
+            e.preventDefault();
+            return;
+          }
+
           Player.keys[e.code] = true;
           if (e.code === 'Space') {
             e.preventDefault();
-            if (!e.repeat) {
+            if (!e.repeat && !Extra.rover.active) {
               Player.handleSpaceAction();
             }
           }
@@ -4441,6 +4479,7 @@
           QuestSystem.update(Player);
           Camera.update(dt, Player);
           WorldProps.update(dt, this.elapsed, Player);
+          Extra.update(dt);
 
           const targetFov = 58 + Player.speedRatio * 4.5 + Player.gliderOpenAnim * 6.5;
           this.fovCurrent = lerp(this.fovCurrent, targetFov, Math.min(1, dt * 6.5));
@@ -4453,6 +4492,7 @@
         Renderer.drawMesh(Terrain.mesh, Renderer.identityMat, Camera.pos);
         WorldProps.renderOpaque(Camera.pos, this.elapsed);
         Player.render(Camera.pos, this.elapsed);
+        Extra.render(Camera.pos, this.elapsed);
         Sky.renderSky(Camera.pos, this.elapsed);
         Sky.renderWater(Camera.pos, this.elapsed);
         WorldProps.renderTranslucent(Camera.pos, this.elapsed);
@@ -4463,6 +4503,473 @@
         }
 
         this.rafId = requestAnimationFrame((t) => this._loop(t));
+      }
+    };
+
+    // =========================================================================
+    // 9. EXTRA SYSTEMS (v0.5: 昼夜循环 T / 空中相机 C / 全图 M /
+    //    Grand Prix 计时赛 G / 越野 Rover R+漂移涡轮 / 连击计分)
+    // =========================================================================
+    const Extra = {
+      timeOfDay: 0.35,
+      presetIdx: 0,
+      presets: [
+        { t: 0.35, label: '清晨' },
+        { t: 0.50, label: '正午' },
+        { t: 0.76, label: '黄昏' },
+        { t: 0.94, label: '星夜' }
+      ],
+      aerial: false,
+      mapOpen: false,
+      pill: null,
+      mapWrap: null,
+      mapCanvas: null,
+      rover: {
+        active: false, x: 0, y: 0, z: 0, yaw: 0, speed: 0,
+        driftCharge: 0, drifting: false, turboTimer: 0, mesh: null, wheelMesh: null,
+        slipYaw: 0, suspY: 0, suspVel: 0, prevGroundY: 0
+      },
+      combo: { points: 0, mult: 1, timer: 0, lastTag: '' },
+      race: { active: false, gate: 0, time: 0, best: 0 },
+      gates: [
+        [-30, -2], [-2, -10], [25, -24], [44, 21],
+        [60, 16], [34, 44], [-46, 42], [-34, -8]
+      ],
+      gateMesh: null,
+      gateActiveMesh: null,
+      tmpMat: Mat4.create(),
+      prevThermal: false,
+      prevShards: 0,
+      prevSpace: false,
+
+      init(gl) {
+        try {
+          this.race.best = parseFloat(localStorage.getItem('dawnwind-gp-best') || '0') || 0;
+        } catch (e) { this.race.best = 0; }
+        this._buildMeshes(gl);
+        this._buildDom();
+        this._applyTimeOfDay();
+      },
+
+      _buildDom() {
+        const pill = document.createElement('div');
+        pill.id = 'extra-pill';
+        pill.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);' +
+          'z-index:12;pointer-events:none;padding:7px 16px;border-radius:999px;' +
+          'background:rgba(15,24,38,0.66);border:1px solid rgba(255,244,224,0.25);' +
+          'color:#fff8ec;font-size:13px;letter-spacing:0.04em;white-space:nowrap;';
+        document.body.appendChild(pill);
+        this.pill = pill;
+
+        const wrap = document.createElement('div');
+        wrap.id = 'fullmap-wrap';
+        wrap.style.cssText = 'position:fixed;inset:0;z-index:30;display:none;' +
+          'align-items:center;justify-content:center;background:rgba(8,14,24,0.72);';
+        const canvas = document.createElement('canvas');
+        canvas.width = 640;
+        canvas.height = 640;
+        canvas.style.cssText = 'width:min(88vmin,640px);height:min(88vmin,640px);' +
+          'border-radius:18px;border:2px solid rgba(255,244,224,0.35);' +
+          'box-shadow:0 18px 50px rgba(0,0,0,0.45);';
+        wrap.appendChild(canvas);
+        document.body.appendChild(wrap);
+        this.mapWrap = wrap;
+        this.mapCanvas = canvas;
+      },
+
+      _buildMeshes(gl) {
+        const mb = new MeshBuilder();
+        const body = [0.92, 0.42, 0.26];
+        const trim = [0.16, 0.20, 0.26];
+        const cream = [0.98, 0.93, 0.80];
+        mb.addBox(0, 0.62, 0, 1.7, 0.55, 3.1, body);
+        mb.addBox(0, 1.08, -0.25, 1.45, 0.5, 1.5, cream);
+        mb.addBox(0, 0.98, 1.15, 1.5, 0.28, 0.7, trim);
+        mb.addBox(0, 1.32, -1.45, 1.8, 0.1, 0.5, trim);
+        mb.addBox(-0.55, 0.85, -1.35, 0.12, 0.5, 0.12, trim);
+        mb.addBox(0.55, 0.85, -1.35, 0.12, 0.5, 0.12, trim);
+        mb.addBox(-0.62, 0.72, 1.58, 0.34, 0.2, 0.08, [1.0, 0.9, 0.55]);
+        mb.addBox(0.62, 0.72, 1.58, 0.34, 0.2, 0.08, [1.0, 0.9, 0.55]);
+        this.rover.mesh = mb.build(gl);
+
+        const wb = new MeshBuilder();
+        wb.addFrustum(0, -0.18, 0, 0.18, 0.46, 0.46, 10, [0.10, 0.11, 0.13]);
+        wb.addFrustum(0, -0.2, 0, 0.2, 0.2, 0.2, 8, [0.85, 0.82, 0.75]);
+        this.rover.wheelMesh = wb.build(gl);
+
+        const gate = (color) => {
+          const g = new MeshBuilder();
+          g.addBox(-3.4, 3.2, 0, 0.42, 6.4, 0.42, color);
+          g.addBox(3.4, 3.2, 0, 0.42, 6.4, 0.42, color);
+          g.addBox(0, 6.55, 0, 7.2, 0.5, 0.5, color);
+          g.addFrustum(0, 7.4, 0, 8.6, 0.55, 0.02, 6, [1.0, 0.85, 0.35]);
+          return g.build(gl);
+        };
+        this.gateMesh = gate([0.35, 0.75, 0.78]);
+        this.gateActiveMesh = gate([1.0, 0.62, 0.25]);
+      },
+
+      cycleTime() {
+        this.presetIdx = (this.presetIdx + 1) % this.presets.length;
+        this.timeOfDay = this.presets[this.presetIdx].t;
+        this._applyTimeOfDay();
+        HUD.showToast('☀ 时间 · ' + this.presets[this.presetIdx].label + '（T 切换）');
+      },
+
+      _applyTimeOfDay() {
+        const t = this.timeOfDay;
+        const ang = (t - 0.25) * Math.PI * 2;
+        const elev = Math.sin(ang);
+        const azim = Math.cos(ang);
+        let sx = azim * 0.85;
+        let sy = elev;
+        let sz = -0.45;
+        const len = Math.hypot(sx, sy, sz) || 1;
+        CONFIG.SUN_DIR[0] = sx / len;
+        CONFIG.SUN_DIR[1] = Math.max(sy / len, -0.35);
+        CONFIG.SUN_DIR[2] = sz / len;
+        const day = clamp(elev * 2.2 + 0.25, 0, 1);
+        const dusk = clamp(1 - Math.abs(elev) * 3.2, 0, 1);
+        const fog = CONFIG.FOG_COLOR;
+        fog[0] = lerp(0.07, 0.89, day) + dusk * 0.10;
+        fog[1] = lerp(0.10, 0.81, day) + dusk * 0.02;
+        fog[2] = lerp(0.20, 0.73, day) - dusk * 0.08;
+        CONFIG.FOG_DENSITY = lerp(0.0052, 0.0038, day);
+      },
+
+      toggleAerial() {
+        this.aerial = !this.aerial;
+        HUD.showToast(this.aerial ? '🛰 空中相机 · C 返回地面视角' : '第三人称视角');
+      },
+
+      toggleMap() {
+        this.mapOpen = !this.mapOpen;
+        this.mapWrap.style.display = this.mapOpen ? 'flex' : 'none';
+        if (this.mapOpen) this._drawFullMap();
+      },
+
+      _drawFullMap() {
+        const ctx = this.mapCanvas.getContext('2d');
+        const size = 640;
+        if (HUD.minimapBg) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(HUD.minimapBg, 0, 0, size, size);
+        } else {
+          ctx.fillStyle = '#7fb069';
+          ctx.fillRect(0, 0, size, size);
+        }
+        const half = CONFIG.WORLD_HALF;
+        const toMap = (wx, wz) => [
+          ((wx / half) * 0.5 + 0.5) * size,
+          ((wz / half) * 0.5 + 0.5) * size
+        ];
+        ctx.font = 'bold 17px sans-serif';
+        ctx.textAlign = 'center';
+        const marks = [
+          [-34, -8, '晨风村'], [60, 24, '灯塔'], [12, -10, '镜湖'],
+          [-56, 38, '观景崖'], [34, 44, '晴光湾']
+        ];
+        for (const m of marks) {
+          const p = toMap(m[0], m[1]);
+          ctx.fillStyle = '#ff6b57';
+          ctx.beginPath();
+          ctx.arc(p[0], p[1], 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = 'rgba(20,30,45,0.8)';
+          ctx.lineWidth = 3;
+          ctx.strokeText(m[2], p[0], p[1] - 12);
+          ctx.fillText(m[2], p[0], p[1] - 12);
+        }
+        if (this.race.active) {
+          for (let i = 0; i < this.gates.length; i++) {
+            const p = toMap(this.gates[i][0], this.gates[i][1]);
+            ctx.fillStyle = i === this.race.gate ? '#ffb703' : 'rgba(95,211,200,0.85)';
+            ctx.beginPath();
+            ctx.arc(p[0], p[1], i === this.race.gate ? 9 : 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#14202e';
+            ctx.fillText(String(i + 1), p[0], p[1] + 6);
+          }
+        }
+        const pp = toMap(Player.x, Player.z);
+        ctx.save();
+        ctx.translate(pp[0], pp[1]);
+        ctx.rotate(Math.atan2(Math.sin(Player.facing), -Math.cos(Player.facing)));
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#14202e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.lineTo(8, 9);
+        ctx.lineTo(-8, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = 'rgba(15,24,38,0.75)';
+        ctx.fillRect(0, size - 42, size, 42);
+        ctx.fillStyle = '#fff8ec';
+        ctx.font = '15px sans-serif';
+        ctx.fillText('Dawnwind Valley 全图 · M / Esc 关闭', size / 2, size - 16);
+      },
+
+      award(tag, base) {
+        const c = this.combo;
+        c.mult = clamp(c.mult + (c.timer > 0 ? 1 : 0), 1, 5);
+        c.timer = 5.5;
+        c.lastTag = tag;
+        c.points += base * c.mult;
+      },
+
+      toggleRover() {
+        const r = this.rover;
+        if (r.active) {
+          r.active = false;
+          Player.x = r.x + Math.cos(r.yaw) * 1.8;
+          Player.z = r.z - Math.sin(r.yaw) * 1.8;
+          Player.y = Terrain.getWalkableHeight(Player.x, Player.z);
+          Player.vx = Player.vy = Player.vz = 0;
+          Player.grounded = true;
+          HUD.showToast('已下车 · R 再次召唤 Rover');
+          return;
+        }
+        r.active = true;
+        r.x = Player.x;
+        r.z = Player.z;
+        r.yaw = Player.facing;
+        r.speed = 0;
+        r.driftCharge = 0;
+        r.y = Terrain.getWalkableHeight(r.x, r.z);
+        r.prevGroundY = r.y;
+        Player.gliding = false;
+        HUD.showToast('🏎 Rover 已召唤 · W/S 油门 A/D 转向 Space 漂移蓄力松开涡轮');
+      },
+
+      startRace() {
+        if (this.race.active) {
+          this.race.active = false;
+          HUD.showToast('计时赛已取消');
+          return;
+        }
+        this.race.active = true;
+        this.race.gate = 0;
+        this.race.time = 0;
+        HUD.showToast('🏁 Grand Prix 开始 · 依次穿过 8 道光门（G 取消）');
+      },
+
+      _updateRover(dt) {
+        const r = this.rover;
+        const keys = Player.keys;
+        const throttle = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) +
+          (keys['KeyS'] || keys['ArrowDown'] ? -1 : 0) + Player.touchJoy.y;
+        const steer = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) +
+          (keys['KeyD'] || keys['ArrowRight'] ? -1 : 0) - Player.touchJoy.x;
+        const sprint = keys['ShiftLeft'] || keys['ShiftRight'] || Player.touchJoy.sprint;
+        const space = Boolean(keys['Space']);
+        const maxSpeed = sprint ? 30 : 23;
+        const accel = throttle > 0 ? 17 : (throttle < 0 ? (r.speed > 1 ? -26 : -9) : 0);
+        r.speed += accel * dt;
+        r.speed -= r.speed * (throttle === 0 ? 0.55 : 0.16) * dt;
+        if (r.turboTimer > 0) {
+          r.turboTimer -= dt;
+          r.speed += 22 * dt;
+        }
+        r.speed = clamp(r.speed, -9, maxSpeed + (r.turboTimer > 0 ? 9 : 0));
+
+        const speedFactor = clamp(Math.abs(r.speed) / 9, 0, 1);
+        const wantDrift = space && Math.abs(r.speed) > 10 && steer !== 0;
+        if (wantDrift) {
+          r.drifting = true;
+          r.driftCharge = Math.min(r.driftCharge + dt, 1.8);
+          r.yaw += steer * 1.85 * speedFactor * dt * Math.sign(r.speed);
+          r.slipYaw = lerp(r.slipYaw, steer * 0.34, Math.min(1, dt * 8));
+          r.speed -= r.speed * 0.22 * dt;
+        } else {
+          if (r.drifting && !space) {
+            if (r.driftCharge >= 0.65) {
+              const blue = r.driftCharge >= 1.35;
+              r.turboTimer = blue ? 1.15 : 0.75;
+              r.speed += blue ? 8.5 : 5.5;
+              this.award(blue ? '蓝焰涡轮' : '漂移涡轮', blue ? 220 : 140);
+              HUD.showToast((blue ? '🔵 蓝焰 Mini-Turbo!' : '🟠 Mini-Turbo!') +
+                ' 连击 x' + this.combo.mult);
+            }
+            r.driftCharge = 0;
+          }
+          r.drifting = false;
+          r.slipYaw = lerp(r.slipYaw, 0, Math.min(1, dt * 7));
+          r.yaw += steer * 1.25 * speedFactor * dt * Math.sign(r.speed || 1);
+        }
+
+        const moveYaw = r.yaw + r.slipYaw * 0.55;
+        let nextX = r.x + Math.sin(moveYaw) * r.speed * dt;
+        let nextZ = r.z + Math.cos(moveYaw) * r.speed * dt;
+        const distC = Math.hypot(nextX, nextZ);
+        if (distC > CONFIG.PLAYABLE_RADIUS) {
+          nextX *= CONFIG.PLAYABLE_RADIUS / distC;
+          nextZ *= CONFIG.PLAYABLE_RADIUS / distC;
+          r.speed *= 0.55;
+        }
+        const resolved = WorldProps.resolveCollisions(nextX, r.y + 0.6, nextZ, 1.05);
+        if (Math.abs(resolved[0] - nextX) > 0.01 || Math.abs(resolved[1] - nextZ) > 0.01) {
+          r.speed *= 0.45;
+        }
+        r.x = resolved[0];
+        r.z = resolved[1];
+        const groundY = Math.max(Terrain.getWalkableHeight(r.x, r.z), CONFIG.WATER_Y - 0.4);
+        const drop = r.prevGroundY - groundY;
+        if (drop > 0.25 && Math.abs(r.speed) > 8) {
+          r.suspVel -= drop * 2.4;
+          if (drop > 1.1) this.award('飞跃滞空', 120);
+        }
+        r.prevGroundY = groundY;
+        r.suspVel += (-115 * r.suspY - 13 * r.suspVel) * dt;
+        r.suspY = clamp(r.suspY + r.suspVel * dt, -0.32, 0.22);
+        r.y = groundY;
+
+        Player.x = r.x;
+        Player.z = r.z;
+        Player.y = r.y + 0.55;
+        Player.facing = r.yaw;
+        Player.vx = Math.sin(moveYaw) * r.speed;
+        Player.vz = Math.cos(moveYaw) * r.speed;
+        Player.vy = 0;
+        Player.grounded = true;
+        Player.gliding = false;
+        Player.speedRatio = clamp(Math.abs(r.speed) / 30, 0, 1);
+        Player.bankRoll = lerp(Player.bankRoll, r.slipYaw * 0.35, Math.min(1, dt * 7));
+      },
+
+      _updateRace(dt) {
+        const race = this.race;
+        if (!race.active) return;
+        race.time += dt;
+        const gate = this.gates[race.gate];
+        const dx = Player.x - gate[0];
+        const dz = Player.z - gate[1];
+        if (dx * dx + dz * dz < 42) {
+          race.gate += 1;
+          this.award('光门 ' + race.gate + '/8', 160);
+          if (race.gate >= this.gates.length) {
+            race.active = false;
+            const t = race.time;
+            const medal = t < 46 ? '🥇 金牌' : (t < 62 ? '🥈 银牌' : (t < 80 ? '🥉 铜牌' : '完赛'));
+            let bestNote = '';
+            if (!race.best || t < race.best) {
+              race.best = t;
+              bestNote = ' · 新纪录!';
+              try { localStorage.setItem('dawnwind-gp-best', String(t)); } catch (e) {}
+            }
+            HUD.showToast('🏁 ' + medal + ' ' + t.toFixed(1) + 's' + bestNote +
+              ' · 连击分 ' + this.combo.points);
+          } else {
+            HUD.showToast('🚩 光门 ' + race.gate + '/8 · ' + race.time.toFixed(1) + 's');
+          }
+        }
+      },
+
+      update(dt) {
+        this.timeOfDay = (this.timeOfDay + dt / 300) % 1;
+        this._applyTimeOfDay();
+
+        if (this.rover.active) this._updateRover(dt);
+        this._updateRace(dt);
+
+        if (Player.inThermal && !this.prevThermal) this.award('热气流', 90);
+        this.prevThermal = Player.inThermal;
+        if (Player.shardsCollected > this.prevShards) {
+          this.award('星辰碎片', 150);
+          this.prevShards = Player.shardsCollected;
+        }
+
+        const c = this.combo;
+        if (c.timer > 0) {
+          c.timer -= dt;
+          if (c.timer <= 0) c.mult = 1;
+        }
+
+        if (this.aerial) {
+          Camera.pos[0] = Player.x - Math.sin(Camera.yaw) * 34;
+          Camera.pos[1] = Player.y + 46;
+          Camera.pos[2] = Player.z - Math.cos(Camera.yaw) * 34;
+          Camera.target[0] = Player.x;
+          Camera.target[1] = Player.y;
+          Camera.target[2] = Player.z;
+        }
+        if (this.mapOpen) this._drawFullMap();
+        this._syncPill();
+      },
+
+      _syncPill() {
+        if (!this.pill) return;
+        const mins = Math.floor(this.timeOfDay * 24 * 60);
+        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+        const mm = String(mins % 60).padStart(2, '0');
+        const icon = (this.timeOfDay < 0.22 || this.timeOfDay > 0.82) ? '🌙'
+          : (this.timeOfDay < 0.38 ? '🌅' : (this.timeOfDay < 0.68 ? '☀️' : '🌇'));
+        let txt = icon + ' ' + hh + ':' + mm;
+        if (this.rover.active) {
+          txt += ' · 🏎 ' + Math.abs(Math.round(this.rover.speed * 3.6)) + ' km/h';
+          if (this.rover.driftCharge > 0.05) {
+            txt += this.rover.driftCharge >= 1.35 ? ' · 🔵 蓝焰就绪'
+              : (this.rover.driftCharge >= 0.65 ? ' · 🟠 涡轮就绪' : ' · 漂移蓄力…');
+          }
+          if (this.rover.turboTimer > 0) txt += ' · TURBO';
+        }
+        if (this.race.active) {
+          txt += ' · 🏁 ' + (this.race.gate + 1) + '/8 ' + this.race.time.toFixed(1) + 's';
+        }
+        if (this.combo.timer > 0) {
+          txt += ' · 🔥' + this.combo.lastTag + ' x' + this.combo.mult +
+            ' (' + this.combo.points + '分)';
+        }
+        if (this.aerial) txt += ' · 🛰 空中';
+        if (this.pill.textContent !== txt) this.pill.textContent = txt;
+        this.pill.style.opacity = document.body.classList.contains('hud-hidden') ? '0' : '1';
+      },
+
+      render(camPos, time) {
+        const r = this.rover;
+        if (r.active && r.mesh) {
+          Mat4.fromTRS(this.tmpMat, r.x, r.y + 0.08 + r.suspY, r.z,
+            r.yaw + r.slipYaw, 0, r.slipYaw * 0.32, 1, 1, 1);
+          Renderer.drawMesh(r.mesh, this.tmpMat, camPos, 0.04, 1.0);
+          const wheelPos = [
+            [-0.88, 1.05], [0.88, 1.05], [-0.88, -1.05], [0.88, -1.05]
+          ];
+          const cy = Math.cos(r.yaw + r.slipYaw);
+          const sy = Math.sin(r.yaw + r.slipYaw);
+          for (const w of wheelPos) {
+            const wx = r.x + w[0] * cy + w[1] * sy;
+            const wz = r.z - w[0] * sy + w[1] * cy;
+            Mat4.fromTRS(this.tmpMat, wx, r.y + 0.46 + r.suspY, wz,
+              r.yaw + r.slipYaw, 0, Math.PI / 2, 1, 1, 1);
+            Renderer.drawMesh(r.wheelMesh, this.tmpMat, camPos, 0.0, 1.0);
+          }
+        }
+        if (this.race.active) {
+          for (let i = 0; i < this.gates.length; i++) {
+            const g = this.gates[i];
+            const gy = Math.max(Terrain.getWalkableHeight(g[0], g[1]), CONFIG.WATER_Y);
+            const next = this.gates[(i + 1) % this.gates.length];
+            const yaw = Math.atan2(next[0] - g[0], next[1] - g[1]);
+            const bob = i === this.race.gate ? Math.sin(time * 3.2) * 0.22 : 0;
+            Mat4.fromTRS(this.tmpMat, g[0], gy + bob, g[1], yaw, 0, 0, 1, 1, 1);
+            Renderer.drawMesh(
+              i === this.race.gate ? this.gateActiveMesh : this.gateMesh,
+              this.tmpMat, camPos, i === this.race.gate ? 0.55 : 0.18, 1.0);
+          }
+        }
+      },
+
+      handleKey(code) {
+        if (code === 'KeyT') { this.cycleTime(); return true; }
+        if (code === 'KeyC') { this.toggleAerial(); return true; }
+        if (code === 'KeyM') { this.toggleMap(); return true; }
+        if (code === 'KeyG') { this.startRace(); return true; }
+        if (code === 'KeyR') { this.toggleRover(); return true; }
+        return false;
       }
     };
 
