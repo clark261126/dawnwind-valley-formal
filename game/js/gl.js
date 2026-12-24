@@ -138,7 +138,7 @@ void main() {
     vec3 lit = vColor.rgb * (ambient + warmSun * sunKey + moonLight);
     lit += (warmSun * 0.85 + skyAmb * 0.3) * rim;
     lit += warmSun * spec;
-    lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.5, 0.45), isWater * fres3 * 0.50);
+    lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.5, 0.45), isWater * fres3 * 0.32);
 
     // Emissive channel (windows, lanterns, crystals, beacons, shards)
     lit += vColor.rgb * vColor.a * (0.22 + 1.65 * uNight);
@@ -488,8 +488,8 @@ export class MeshBuilder {
       const a1 = ((i + 1) / segments) * Math.PI * 2;
       this.tri(
         [cx, cy, cz],
-        [cx + Math.cos(a0) * radius, cy, cz + Math.sin(a0) * radius],
         [cx + Math.cos(a1) * radius, cy, cz + Math.sin(a1) * radius],
+        [cx + Math.cos(a0) * radius, cy, cz + Math.sin(a0) * radius],
         color,
         glow,
       );

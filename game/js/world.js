@@ -21,11 +21,11 @@ import {
 // ------------------------------------------------------------------- palette
 
 export const PALETTE = {
-  grassLow: hex(0x5aa445),
-  grassHigh: hex(0x7cc052),
-  grassWarm: hex(0xa8c852),
+  grassLow: hex(0x59884a),
+  grassHigh: hex(0x6da050),
+  grassWarm: hex(0x93aa58),
   grassDry: hex(0xc7c65e),
-  meadowHigh: hex(0x4f9148),
+  meadowHigh: hex(0x50834b),
   forestFloor: hex(0x447e45),
   sand: hex(0xeed79f),
   sandWet: hex(0xcfa972),
@@ -65,7 +65,7 @@ export const PALETTE = {
 export const WATER_Y = 0.4;
 export const LAKE = { x: -74, z: -14, waterY: 2.1, radius: 27 };
 export const VILLAGE = { x: 0, z: 38 };
-export const SPAWN = { x: 7, z: 66, yaw: -0.04 }; // vista: mushroom, village, windmill
+export const SPAWN = { x: 0, z: 56, yaw: 0.05 }; // plaza edge: hero feet clear, village + landmarks ahead
 
 export const LANDMARKS = [
   {
@@ -648,10 +648,10 @@ export function buildStaticWorld() {
   // Sea and lake surfaces (drawn in the same mesh; slight glow keeps the
   // water luminous at dusk).
   const sea = new MeshBuilder();
-  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x2a93c4), 0.10);
+  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x1f7fb8), 0.16);
   b.add(sea, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const lake = new MeshBuilder();
-  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x49b8d4), 0.14);
+  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x35a8cc), 0.16);
   b.add(lake, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
   // --- village ---
@@ -1031,6 +1031,6 @@ export function moonshardMesh() {
 export function beaconBeamMesh() {
   const t = new MeshBuilder();
   // Long translucent cone; the renderer draws it with alpha at night.
-  t.cone(0, 0, 0, 2.6, 46, 12, hex(0xffe2a0), 1.7);
+  t.cylinder(0, 0, 0, 0.45, 3.4, 48, 12, hex(0xffd98a), 1.5); // beam widens as it sweeps
   return t;
 }

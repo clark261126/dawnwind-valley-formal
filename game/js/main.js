@@ -230,7 +230,7 @@ const race = {
 };
 
 const camera = {
-  yaw: -0.04,
+  yaw: 0.05,
   pitch: -0.1,
   dist: 7.5,
   fov: 1.02,
@@ -331,8 +331,8 @@ for (let i = 0; i < 420; i++) {
 const ENV_KEYS = [
   [0.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
-  [0.30, hex(0x4a96d8), hex(0xf6d9a8), hex(0xffcf82), hex(0x86a8cc), hex(0x5a6a4c), 0.95],
-  [0.38, hex(0x3590dc), hex(0xdceef2), hex(0xffe3a8), hex(0x94badd), hex(0x607452), 1.08],
+  [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffc06a), hex(0x86a8cc), hex(0x5a6a4c), 0.95],
+  [0.38, hex(0x3590dc), hex(0xf2e0ba), hex(0xffd98f), hex(0x94badd), hex(0x607452), 1.08],
   [0.55, hex(0x2f8ad8), hex(0xe2f0f0), hex(0xffedb8), hex(0x9abfe0), hex(0x647a54), 1.12],
   [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
   [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62],
@@ -1375,6 +1375,11 @@ function updatePlayer(dt) {
     player.pos[2] += dir[1] * player.glideSpeed * dt;
     player.pos[1] += player.velY * dt;
     player.speed2d = player.glideSpeed;
+    // Wingtip wind trails: pale streamers shed while gliding.
+    if (rng() < dt * 52) for (const s of [-2.3, 2.3]) spawnParticles(
+      player.pos[0] + Math.cos(player.heading) * s, player.pos[1] + 2.1,
+      player.pos[2] - Math.sin(player.heading) * s, 1, hex(0xeaf7ff),
+      { speed: 0.25, up: 0.1, life: 0.9, gravity: 0, size: 0.66 });
     sound.setWind(clamp(player.glideSpeed / 30, 0.2, 1));
   } else {
     // On foot: camera-relative movement with snappy ground smoothing.
@@ -3112,11 +3117,11 @@ function render(env) {
       beamYaw = state.time * 0.55;
     }
     renderer.draw(beamGl,
-      composeMatrix([-98, lampY, -96], beamYaw, Math.PI / 2 - 0.06, 0, [1, 1, -1]),
-      { alpha: 0.24 * env.night, unlit: true, doubleSide: true });
+      composeMatrix([-98, lampY, -96], beamYaw, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
+      { alpha: 0.22 * env.night, unlit: true, doubleSide: true });
     renderer.draw(beamGl,
-      composeMatrix([-98, lampY, -96], beamYaw + Math.PI, Math.PI / 2 - 0.06, 0, [1, 1, -1]),
-      { alpha: 0.24 * env.night, unlit: true, doubleSide: true });
+      composeMatrix([-98, lampY, -96], beamYaw + Math.PI, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
+      { alpha: 0.22 * env.night, unlit: true, doubleSide: true });
   }
 
   drawRound2(env);
