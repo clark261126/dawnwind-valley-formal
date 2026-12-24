@@ -9,7 +9,7 @@
 <style>
   :root {
     --ink: #17303c;
-    --paper: rgba(255, 251, 240, 0.84);
+    --paper: rgba(255, 251, 240, 0.72);
     --accent: #e0643a;
     --teal: #2e8c8c;
     --gold: #f2b63c;
@@ -24,55 +24,57 @@
   #hud.hidden { opacity: 0; }
   .card {
     background: var(--paper);
-    border: 2px solid rgba(23, 48, 60, 0.14);
-    border-radius: 14px;
-    box-shadow: 0 6px 22px rgba(20, 50, 70, 0.22);
-    padding: 8px 12px;
+    border: 1px solid rgba(23, 48, 60, 0.12);
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(20, 50, 70, 0.16);
+    padding: 5px 9px;
   }
 
-  #titleCard { position: absolute; top: 12px; left: 12px; max-width: 312px; }
-  #titleCard h1 { font-size: 20px; letter-spacing: 0.5px; line-height: 1.05; }
+  #titleCard { position: absolute; top: 10px; left: 10px; max-width: 240px; background: rgba(255,251,240,0.5); }
+  #titleCard h1 { display: none; }
   #titleCard h1 .wind { color: var(--accent); }
-  #placeName { font-size: 14px; font-weight: 700; color: var(--teal); margin-top: 3px; }
-  #clockLine { font-size: 11.5px; opacity: 0.75; margin-top: 1px; white-space: nowrap; }
+  #placeName { font-size: 13px; font-weight: 800; color: var(--teal); }
+  #clockLine { font-size: 11px; opacity: 0.8; white-space: nowrap; }
 
   #compass {
     position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
-    width: 224px; height: 27px; overflow: hidden; padding: 0;
+    width: 180px; height: 24px; overflow: hidden; padding: 0; top: 10px;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
   }
-  #compassStrip { position: absolute; top: 4px; left: 0; white-space: nowrap; font-weight: 800; font-size: 15px; }
-  #compassStrip span { display: inline-block; width: 60px; text-align: center; }
+  #compassStrip { position: absolute; top: 7px; left: 0; white-space: nowrap; font-weight: 800; font-size: 12px; }
+  #compassStrip span { display: inline-block; width: 48px; text-align: center; }
   #compassStrip .north { color: var(--accent); }
   #compassNeedle {
     position: absolute; left: 50%; top: 0; transform: translateX(-50%);
-    width: 0; height: 0; border-left: 6px solid transparent;
-    border-right: 6px solid transparent; border-top: 9px solid var(--accent);
+    width: 0; height: 0; border-left: 5px solid transparent;
+    border-right: 5px solid transparent; border-top: 6px solid var(--accent);
   }
 
-  #statsCard { position: absolute; top: 12px; right: 12px; text-align: right; min-width: 148px; }
-  .statRow { font-size: 13.5px; font-weight: 700; line-height: 1.45; }
-  .statRow .icon { display: inline-block; width: 22px; text-align: center; }
+  #statsCard { position: absolute; top: 10px; right: 10px; display: flex; gap: 10px; align-items: center; background: rgba(255,251,240,0.55); }
+  .statRow { font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+  .statRow .icon { display: inline-block; width: 15px; text-align: center; }
   #modePill {
-    display: inline-block; margin-top: 5px; padding: 3px 12px; border-radius: 999px;
+    display: none; margin-top: 5px; padding: 3px 12px; border-radius: 999px;
     background: var(--teal); color: #fff; font-size: 12.5px; font-weight: 800;
     letter-spacing: 0.6px; text-transform: uppercase;
   }
   #modePill.driving { background: var(--accent); }
   #modePill.gliding { background: #7a5fc0; }
 
-  #questCard { position: absolute; left: 12px; bottom: 12px; max-width: 302px; }
-  #questLabel { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; color: var(--accent); text-transform: uppercase; }
-  #questText { font-size: 14.5px; font-weight: 700; line-height: 1.35; margin-top: 2px; }
-  #questDist { font-size: 13px; opacity: 0.75; margin-top: 2px; }
-  #questPips { margin-top: 7px; display: flex; gap: 6px; }
+  #questCard { position: absolute; left: 10px; bottom: 10px; max-width: 296px; background: rgba(255,251,240,0.62); }
+  #questLabel { display: none; font-size: 11px; font-weight: 800; letter-spacing: 1.6px; color: var(--accent); text-transform: uppercase; }
+  #questText { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; line-height: 1.3; }
+  #questDist { font-size: 11.5px; opacity: 0.8; }
+  #questPips { display: none; }
   .pip { width: 26px; height: 7px; border-radius: 4px; background: rgba(23,48,60,0.18); }
   .pip.done { background: var(--gold); }
   .pip.now { background: var(--accent); }
 
-  #minimapWrap { position: absolute; right: 12px; bottom: 12px; padding: 6px; }
-  #minimap { width: 118px; height: 118px; }
+  #minimapWrap { position: absolute; right: 10px; bottom: 10px; padding: 3px; background: rgba(255,251,240,0.45); }
+  #minimap { width: 94px; height: 94px; }
   #minimap { display: block; border-radius: 9px; }
-  #minimapHint { text-align: center; font-size: 11px; font-weight: 700; opacity: 0.65; margin-top: 5px; }
+  #minimapHint { display: none; }
 
   #comboPill {
     position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%) scale(0.9);
@@ -92,10 +94,10 @@
   #raceGate { font-size: 12.5px; font-weight: 700; color: var(--teal); }
 
   #toast {
-    position: absolute; top: 152px; left: 50%; transform: translate(-50%, -8px);
-    background: rgba(23, 48, 60, 0.82); color: #fff7e8; font-size: 15px; font-weight: 700;
-    padding: 9px 20px; border-radius: 12px; opacity: 0; transition: all 0.3s;
-    max-width: 78vw; text-align: center; line-height: 1.4;
+    position: absolute; bottom: 86px; left: 50%; transform: translate(-50%, 6px);
+    background: rgba(23, 48, 60, 0.66); color: #fff7e8; font-size: 13px; font-weight: 700;
+    padding: 6px 14px; border-radius: 999px; opacity: 0; transition: all 0.3s;
+    max-width: 62vw; text-align: center; line-height: 1.35; pointer-events: none;
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
@@ -109,12 +111,12 @@
   #prompt b { color: var(--accent); }
 
   #speedo {
-    position: absolute; right: 196px; bottom: 22px; text-align: right; display: none;
+    position: absolute; right: 118px; bottom: 14px; text-align: right; display: none;
   }
   #speedo.show { display: block; }
-  #speedVal { font-size: 34px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  #speedVal { font-size: 26px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   #speedUnit { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; opacity: 0.65; }
-  #nitroBar { width: 128px; height: 9px; border-radius: 5px; background: rgba(23,48,60,0.2); margin-top: 6px; overflow: hidden; }
+  #nitroBar { width: 92px; height: 9px; border-radius: 5px; background: rgba(23,48,60,0.2); margin-top: 6px; overflow: hidden; }
   #nitroFill { height: 100%; width: 100%; background: linear-gradient(90deg, #2e8c8c, #57c8e8); border-radius: 5px; }
   #driftLabel { font-size: 12px; font-weight: 900; color: var(--accent); height: 15px; letter-spacing: 1px; }
 
@@ -174,35 +176,36 @@
   #compass { transition: opacity 0.9s ease; }
   /* round3: resonance song guide — order, next target, distance, arrow */
   #songCard {
-    position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
-    display: none; text-align: center; padding: 6px 18px 8px; min-width: 300px;
+    position: absolute; top: 42px; left: 50%; transform: translateX(-50%);
+    display: none; text-align: center; padding: 4px 12px 5px; background: rgba(255,251,240,0.6);
   }
   #songCard.show { display: block; }
-  #songTitle { font-size: 15px; font-weight: 900; letter-spacing: 0.3px; }
+  #songTitle { font-size: 13px; font-weight: 900; letter-spacing: 0.3px; }
   #songTitle .next { color: var(--teal); }
   body.night #songTitle .next { color: #7fe3e0; }
   #songPips { display: flex; gap: 5px; justify-content: center; margin-top: 5px; }
   .songPip {
-    width: 24px; height: 24px; border-radius: 50%; font-size: 12.5px; font-weight: 900;
+    width: 18px; height: 18px; border-radius: 50%; font-size: 10.5px; font-weight: 900;
     display: flex; align-items: center; justify-content: center;
     background: rgba(23,48,60,0.14); color: rgba(23,48,60,0.55);
   }
   body.night .songPip { background: rgba(232,238,248,0.16); color: rgba(232,238,248,0.6); }
-  .songPip.done { background: var(--teal); color: #fff; }
+  .songPip.done, body.night .songPip.done { background: var(--teal); color: #fff; }
   .songPip.now {
     background: var(--gold); color: #17303c; transform: scale(1.22);
     box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8);
   }
-  #songChainBar { height: 6px; border-radius: 3px; background: rgba(23,48,60,0.18); margin-top: 6px; overflow: hidden; }
+  #songChainBar { display: none; height: 6px; border-radius: 3px; background: rgba(23,48,60,0.18); margin-top: 6px; overflow: hidden; }
   #songChainFill { height: 100%; width: 0%; background: linear-gradient(90deg,#2e8c8c,#7fe3e0); border-radius: 3px; }
-  #songHint { font-size: 12px; font-weight: 700; opacity: 0.75; margin-top: 4px; }
+  #songHint { display: none; font-size: 12px; font-weight: 700; opacity: 0.75; margin-top: 4px; }
   body.hud-idle #songCard { opacity: 0.55; }
   #songCard { transition: opacity 0.9s ease; }
   /* round3: settings (mute/volume/perf) + always-visible FPS pill */
   #settingsCard {
-    position: absolute; top: 148px; right: 12px; display: flex; align-items: center;
-    gap: 7px; padding: 6px 10px; pointer-events: auto; font-size: 13px; font-weight: 800;
+    position: absolute; top: 44px; right: 10px; display: flex; align-items: center;
+    padding: 2px; pointer-events: auto; background: rgba(255,251,240,0.45);
   }
+  #volSlider, #perfBtn { display: none; }
   #settingsCard button {
     font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 3px 10px;
     background: rgba(23,48,60,0.12); color: inherit; font-weight: 900;
@@ -210,7 +213,7 @@
   body.night #settingsCard button { background: rgba(232,238,248,0.18); }
   #volSlider { width: 84px; accent-color: var(--teal); cursor: pointer; }
   #fpsPill {
-    position: absolute; left: 12px; top: 118px; padding: 4px 12px; font-size: 12.5px;
+    display: none; position: absolute; left: 12px; top: 118px; padding: 4px 12px; font-size: 12.5px;
     font-weight: 900; font-variant-numeric: tabular-nums; pointer-events: auto; cursor: pointer;
   }
   body.hud-idle #settingsCard, body.hud-idle #fpsPill { opacity: 0.35; }
@@ -224,8 +227,8 @@
   body.night #pitchLine { color:#f2b63c; }
   /* round8: villager request pill + style rank */
   #requestPill {
-    position: absolute; left: 12px; bottom: 186px; max-width: 302px;
-    font-size: 13px; font-weight: 800; line-height: 1.35; color: var(--accent);
+    position: absolute; left: 10px; bottom: 76px; max-width: 264px;
+    font-size: 12px; font-weight: 800; line-height: 1.35; color: var(--accent);
   }
   body.night #requestPill { color: #f2b63c; }
   body.hud-idle #requestPill { opacity: 0.2; }
@@ -235,10 +238,14 @@
   @keyframes styleBump { 0% { transform: scale(1.65); } 100% { transform: scale(1); } }
   /* round9 HUD stacking: race card, song card, run pill and toast
      never sit on top of each other */
-  body.racing #songCard { top: 128px; }
-  body.racing #toast { top: 232px; }
-  #runPill { top: 194px; right: 12px; left: auto; transform: none; }
+  body.racing #songCard { top: 104px; }
+  
+  #runPill { top: 76px; right: 10px; left: auto; transform: none; font-size: 11.5px; padding: 3px 10px; }
   body.night #styleRank { color: #f2b63c; }
+  #hud:has(.overlay.show) #toast, #hud:has(.overlay.show) #runPill,
+  #hud:has(.overlay.show) #requestPill, #hud:has(.overlay.show) #songCard,
+  #hud:has(.overlay.show) #raceCard, #hud:has(.overlay.show) #comboPill,
+  #hud:has(.overlay.show) #prompt { opacity: 0 !important; }
   #vignette {
     position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%);
@@ -253,7 +260,6 @@
 <div id="hud">
   <div id="titleCard" class="card">
     <h1>DAWN<span class="wind">WIND</span> VALLEY</h1>
-    <div id="pitchLine">🍄 bounce · glide · drift · ♪ song route · ★ style</div>
     <div id="placeName">Dawnwind Village</div>
     <div id="clockLine">Morning · Day 1</div>
   </div>
@@ -264,11 +270,11 @@
   </div>
 
   <div id="statsCard" class="card">
-    <div class="statRow"><span class="icon">★</span><span id="shardCount">0 / 12</span> star shards</div>
-    <div class="statRow"><span class="icon">⚑</span><span id="landmarkCount">0 / 5</span> landmarks</div>
-    <div class="statRow"><span class="icon">◆</span><span id="scoreVal">0</span> pts</div>
+    <div class="statRow"><span class="icon">★</span><span id="shardCount">0 / 12</span></div>
+    <div class="statRow"><span class="icon">⚑</span><span id="landmarkCount">0 / 5</span></div>
+    <div class="statRow"><span class="icon">◆</span><span id="scoreVal">0</span></div>
     <div class="statRow" id="styleRow" style="display:none"><span class="icon">★</span>Style <span id="styleRank">D</span></div>
-    <div class="statRow" id="moonRow" style="display:none"><span class="icon">☾</span><span id="moonCount">0 / 8</span> moonshards</div>
+    <div class="statRow" id="moonRow" style="display:none"><span class="icon">☾</span><span id="moonCount">0 / 8</span></div>
     <div><span id="modePill">On Foot</span></div>
   </div>
 

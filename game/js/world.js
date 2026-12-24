@@ -65,7 +65,7 @@ export const PALETTE = {
 export const WATER_Y = 0.4;
 export const LAKE = { x: -74, z: -14, waterY: 2.1, radius: 27 };
 export const VILLAGE = { x: 0, z: 38 };
-export const SPAWN = { x: 7, z: 66, yaw: -0.32 };
+export const SPAWN = { x: 7, z: 66, yaw: -0.04 }; // vista: mushroom, village, windmill
 
 export const LANDMARKS = [
   {
@@ -887,8 +887,8 @@ export function buildStaticWorld() {
 
 export function playerParts() {
   const skin = hex(0xf2c49b);
-  const tunic = hex(0x3a7ca8);
-  const trousers = hex(0x5a4a6a);
+  const tunic = hex(0xe0643a); // warm hero contrast
+  const trousers = hex(0x2e5a6a);
   const scarf = hex(0xe04a3a);
 
   const torso = new MeshBuilder();
@@ -900,7 +900,7 @@ export function playerParts() {
   const head = new MeshBuilder();
   head.sphere(0, 0.26, 0, 0.31, 5, 8, skin);
   head.sphere(0, 0.4, -0.05, 0.33, 4, 8, hex(0x5a3a22), 0, 0.78); // hair cap
-  head.cone(0, 0.52, 0, 0.42, 0.5, 8, hex(0x3f9e5f)); // leaf-green cap
+  head.cone(0, 0.52, 0, 0.42, 0.5, 8, hex(0xf2b63c)); // gold cap
   head.box(0, 0.24, 0.3, 0.1, 0.12, 0.08, skin); // nose
 
   const arm = (side) => {

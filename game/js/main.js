@@ -230,9 +230,9 @@ const race = {
 };
 
 const camera = {
-  yaw: 0.16,
-  pitch: -0.14,
-  dist: 13,
+  yaw: -0.04,
+  pitch: -0.1,
+  dist: 7.5,
   fov: 1.02,
   shake: 0,
   pos: [0, 20, 80],
@@ -852,7 +852,7 @@ canvas.addEventListener('dblclick', () => {
   if (document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
 });
 canvas.addEventListener('wheel', (e) => {
-  camera.dist = clamp(camera.dist + Math.sign(e.deltaY) * 1.4, 6, 17);
+  camera.dist = clamp(camera.dist + Math.sign(e.deltaY) * 1.2, 5, 15);
 }, { passive: true });
 canvas.addEventListener('touchstart', (e) => {
   const t = e.touches[0];
@@ -926,8 +926,7 @@ function sampleFrame(rawMs, dt) {
         perfSuggestShown = true;
         state.perfSuggested = Math.min(PERF_TIERS.length - 1,
           state.fpsMedian < 18 ? 2 : state.perfTier + 1);
-        toast(`⚙ Running at ${Math.round(state.fpsMedian)} FPS — press O for ` +
-          `${PERF_TIERS[state.perfSuggested].name} tier (smoother, same save/settings)`, 5);
+        // silent: tier hint lives in the P perf card, not over the vista
       }
     } else perfLowTime = 0;
   }
@@ -1282,9 +1281,9 @@ function startEncore() {
   roverState.grounded = true;
   roverState.airTime = 0;
   sound.setEngine(false, 0);
-  camera.yaw = 0.16;
-  camera.pitch = -0.14;
-  camera.dist = 13;
+  camera.yaw = -0.04;
+  camera.pitch = -0.1;
+  camera.dist = 7.5;
   camera.shake = 0;
   const mod = encoreModifier();
   toast(`♪ Encore #${state.encore} — ${mod.name}: new song order, run timer on` +
@@ -1628,7 +1627,7 @@ function activateResonance(x, y, z, boosted) {
 // shard 26 m, then nightfall + first moonshard. Guidance only: nothing
 // is locked, steps auto-skip if already done, and it retires at 90 s.
 const ONBOARD_STEPS = [
-  { label: '① Bounce!', text: 'Run to the red bounce mushroom — WASD move · Shift sprint',
+  { label: '① Bounce!', text: 'Run to the red bounce mushroom',
     x: 16, z: 60, done: () => state.padLaunches > 0 },
   { label: '② Glide!', text: 'Hold Space at the top of the bounce to glide toward the village',
     x: 2, z: 34, done: () => player.gliding || state.questIndex > 0 },
@@ -2814,6 +2813,9 @@ function updateCamera(dt) {
   const dist = state.aerial ? 50 : camera.dist;
   const pitch = state.aerial ? -0.74 : camera.pitch;
   const fwd = forwardFromYawPitch(camera.yaw, pitch);
+  if (!state.aerial && !roverState.active) {
+    target[0] += -fwd[2] * 1.15; target[2] += fwd[0] * 1.15;
+  }
   let eye = [
     target[0] - fwd[0] * dist,
     target[1] - fwd[1] * dist,
@@ -3165,8 +3167,7 @@ function updateHud(dt, env) {
   const windArrow = dirArrow(
     focus[0] + Math.sin(state.wind.dir) * 10,
     focus[2] + Math.cos(state.wind.dir) * 10);
-  el.clock.textContent = `${phaseName(state.timeOfDay)} · ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day} · ${MOON_PHASES[state.moonPhase].icon} ${MOON_PHASES[state.moonPhase].name}` +
-    ` · wind ${windCard} ${windArrow}` +
+  el.clock.textContent = `${phaseName(state.timeOfDay)} ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day} · ${windCard} ${windArrow}` +
     (state.wind.gust > 0 ? ` GUST ${Math.ceil(state.wind.gust)}s` : '');
   if (el.styleRank) el.styleRank.textContent = styleRank();
   // Style row appears once it means something (rank C or any mastery
@@ -3226,8 +3227,8 @@ function updateHud(dt, env) {
   // Compass strip slides with the camera bearing.
   const fwd = forwardFromYawPitch(camera.yaw, 0);
   const bearing = (Math.atan2(fwd[0], -fwd[2]) * 180) / Math.PI;
-  const pxPerDeg = 60 / 45;
-  const offset = 150 - 30 - ((bearing + 360) % 360) * pxPerDeg - 480;
+  const pxPerDeg = 48 / 45;
+  const offset = 66 - ((bearing + 360) % 360) * pxPerDeg - 384;
   el.compassStrip.style.transform = `translateX(${offset}px)`;
 
   if (race.active) {
@@ -3411,10 +3412,7 @@ function frame(stamp) {
     updateRound2(dt, environmentAt(state.timeOfDay));
     updateToys(dt);
     ambientWorld(dt, environmentAt(state.timeOfDay));
-    if (!welcomeShown && state.time > 0.6) {
-      welcomeShown = true;
-      toast(`Welcome! Daily Song ${state.dailySong} — today's moonshard order is seeded. ① Run to the red bounce mushroom (gold marker) — WASD + Shift. H = help`, 5.5);
-    }
+    welcomeShown = true; // first frame stays clean: quest card guides
   }
   updateCamera(frozen ? 0.016 : dt);
   const env = environmentAt(state.timeOfDay);
