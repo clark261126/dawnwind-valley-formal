@@ -1,0 +1,3059 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Dawnwind Valley · v0.1</title>
+  <style>
+    /* =========================================================================
+       BASE & HUD STYLES (完全离线，无外部字体或样式依赖)
+       ========================================================================= */
+    :root {
+      --bg-glass: rgba(18, 28, 42, 0.56);
+      --bg-glass-strong: rgba(15, 24, 38, 0.72);
+      --border-glass: rgba(255, 244, 224, 0.22);
+      --text-main: #fff8ec;
+      --text-dim: rgba(255, 244, 224, 0.74);
+      --accent-gold: #ffd46b;
+      --accent-coral: #ff7e5f;
+      --accent-teal: #5fd3c8;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-ui: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #2e5b88;
+      font-family: var(--font-ui);
+      color: var(--text-main);
+      touch-action: none;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #game-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .glass-panel {
+      background: var(--bg-glass);
+      border: 1px solid var(--border-glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 28px rgba(10, 18, 30, 0.28);
+    }
+
+    /* Top Center: Compass Strip */
+    #compass-wrap {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(360px, 68vw);
+      height: 38px;
+      border-radius: var(--radius-pill);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #compass-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #compass-caret {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid var(--accent-gold);
+      filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+    }
+
+    /* Top Left: Area Name + Quest Bar */
+    #top-left {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(310px, 44vw);
+    }
+
+    #area-card {
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .area-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent-teal);
+      box-shadow: 0 0 10px var(--accent-teal);
+      flex-shrink: 0;
+    }
+
+    #area-name-cn {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      line-height: 1.2;
+    }
+
+    #area-name-en {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    #quest-bar {
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text-main);
+    }
+
+    .quest-badge {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 212, 107, 0.22);
+      color: var(--accent-gold);
+      border: 1px solid rgba(255, 212, 107, 0.45);
+      margin-top: 1px;
+    }
+
+    /* Top Right: Shard Counter + Minimap */
+    #top-right {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    #shard-counter {
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      transition: transform 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+
+    #shard-counter.pop {
+      transform: scale(1.16);
+      border-color: rgba(255, 212, 107, 0.8);
+    }
+
+    .shard-icon {
+      width: 18px;
+      height: 18px;
+      display: inline-block;
+      filter: drop-shadow(0 0 6px rgba(255, 212, 107, 0.75));
+    }
+
+    #shard-count-text {
+      color: var(--accent-gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #minimap-shell {
+      position: relative;
+      width: 152px;
+      height: 152px;
+      border-radius: 50%;
+      padding: 5px;
+      background: var(--bg-glass-strong);
+      border: 2px solid rgba(255, 244, 224, 0.3);
+      box-shadow: 0 10px 28px rgba(10, 18, 30, 0.38);
+    }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .minimap-n {
+      position: absolute;
+      top: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1b283a;
+      color: var(--accent-gold);
+      border: 1px solid rgba(255, 212, 107, 0.5);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 0 5px;
+      border-radius: 99px;
+      line-height: 16px;
+    }
+
+    /* Center Toast Banner */
+    #toast-banner {
+      position: absolute;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 8px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      opacity: 0;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Bottom Bar: Version, Controls & Sound Toggle */
+    #bottom-left {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #controls-hint {
+      padding: 7px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 11.5px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .keycap {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: var(--text-main);
+      font-weight: 700;
+      font-size: 10.5px;
+      margin-right: 3px;
+    }
+
+    #bottom-right {
+      position: absolute;
+      bottom: 14px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, transform 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(30, 46, 68, 0.78);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Touch Controls (visible on coarse pointers / mobile) */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 12;
+    }
+
+    #joy-zone {
+      position: absolute;
+      left: 20px;
+      bottom: 24px;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      background: rgba(18, 28, 42, 0.42);
+      border: 1.5px solid rgba(255, 244, 224, 0.28);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #joy-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      margin-left: -23px;
+      margin-top: -23px;
+      border-radius: 50%;
+      background: rgba(255, 244, 224, 0.72);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    #touch-actions {
+      position: absolute;
+      right: 20px;
+      bottom: 28px;
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 244, 224, 0.35);
+      background: rgba(18, 28, 42, 0.58);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    .touch-btn.active {
+      background: rgba(255, 212, 107, 0.35);
+      border-color: var(--accent-gold);
+    }
+
+    /* Fallback Error Overlay */
+    #error-overlay {
+      position: fixed;
+      inset: 0;
+      background: #141e2e;
+      color: #fff8ec;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 99;
+    }
+
+    @media (max-width: 768px) {
+      #compass-wrap {
+        top: 10px;
+        width: 210px;
+        height: 32px;
+      }
+      #top-left {
+        top: 50px;
+        left: 10px;
+        max-width: 56vw;
+      }
+      #area-card { padding: 6px 10px; }
+      #area-name-cn { font-size: 13px; }
+      #quest-bar { font-size: 11px; padding: 6px 10px; }
+      #top-right { top: 10px; right: 10px; }
+      #minimap-shell { width: 108px; height: 108px; }
+      #controls-hint { display: none; }
+      #bottom-right { bottom: 104px; right: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- HUD Overlay -->
+  <div id="hud">
+    <!-- Top Center: Compass -->
+    <div id="compass-wrap" class="glass-panel" aria-label="指南针">
+      <canvas id="compass-canvas"></canvas>
+      <div id="compass-caret"></div>
+    </div>
+
+    <!-- Top Left: Area Name & Quest Objective -->
+    <div id="top-left">
+      <div id="area-card" class="glass-panel">
+        <span class="area-dot"></span>
+        <div>
+          <div id="area-name-cn">晨风谷地</div>
+          <div id="area-name-en">Dawnwind Valley</div>
+        </div>
+      </div>
+      <div id="quest-bar" class="glass-panel">
+        <span class="quest-badge">目标</span>
+        <span id="quest-text">漫游晨风谷地，收集 12 颗散落的星辰碎片</span>
+      </div>
+    </div>
+
+    <!-- Top Right: Star Shard Counter & Minimap -->
+    <div id="top-right">
+      <div id="shard-counter" class="glass-panel">
+        <svg class="shard-icon" viewBox="0 0 24 24" fill="none">
+          <path d="M12 1.8L15.1 8.9L22.2 12L15.1 15.1L12 22.2L8.9 15.1L1.8 12L8.9 8.9L12 1.8Z" fill="#FFD46B" stroke="#FFF8DC" stroke-width="1.2"/>
+        </svg>
+        <span id="shard-count-text">0 / 12</span>
+      </div>
+      <div id="minimap-shell">
+        <span class="minimap-n">N</span>
+        <canvas id="minimap-canvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Center Toast -->
+    <div id="toast-banner" class="glass-panel"></div>
+
+    <!-- Bottom Left: Controls Legend -->
+    <div id="bottom-left">
+      <div id="controls-hint" class="glass-panel">
+        <span><span class="keycap">WASD</span>移动</span>
+        <span><span class="keycap">Shift</span>疾跑</span>
+        <span><span class="keycap">Space</span>跳跃</span>
+        <span><span class="keycap">左键拖拽</span>旋转视角</span>
+        <span><span class="keycap">滚轮</span>缩放</span>
+      </div>
+    </div>
+
+    <!-- Bottom Right: Audio & Reset Camera -->
+    <div id="bottom-right">
+      <button id="btn-audio" class="hud-btn glass-panel" type="button" title="切换程序化音效">
+        <span id="audio-label">音效: 开</span>
+      </button>
+      <button id="btn-reset" class="hud-btn glass-panel" type="button" title="回到晨风起点">
+        <span>回到起点</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls">
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div id="touch-actions">
+      <button id="btn-sprint-touch" class="touch-btn" type="button">疾跑</button>
+      <button id="btn-jump-touch" class="touch-btn" type="button">跳跃</button>
+    </div>
+  </div>
+
+  <!-- Fallback Error Overlay -->
+  <div id="error-overlay">
+    <div>
+      <h2 style="margin-bottom:8px;">无法初始化 WebGL 渲染器</h2>
+      <p style="opacity:0.78;font-size:14px;">请确保浏览器已启用硬件加速并支持 WebGL。</p>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 0. CONFIG & UTILITIES (全局配置、确定性随机、3D 数学与离线音效)
+    // =========================================================================
+    const CONFIG = {
+      WORLD_HALF: 136,          // 可游玩地形半宽 (-136 ~ +136)
+      PLAYABLE_RADIUS: 122,     // 角色边界软限制半径
+      TERRAIN_RES: 128,         // 地形网格分辨率 (128x128 quads)
+      WATER_Y: 0.0,             // 水面高度
+      MAX_DT: 0.05,             // 帧间隔截断上限 (50ms)
+      SUN_DIR: [0.64, 0.44, -0.63],
+      FOG_COLOR: [0.89, 0.81, 0.73],
+      FOG_DENSITY: 0.0038,
+      SHARD_TOTAL: 12,
+      SPAWN: { x: -10, z: 26, yaw: -0.22 }
+    };
+
+    // Normalize sun direction once
+    (function normSun() {
+      const s = CONFIG.SUN_DIR;
+      const len = Math.hypot(s[0], s[1], s[2]);
+      s[0] /= len; s[1] /= len; s[2] /= len;
+    })();
+
+    function clamp(v, min, max) {
+      return v < min ? min : (v > max ? max : v);
+    }
+
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function smoothstep(t) {
+      const c = clamp(t, 0, 1);
+      return c * c * (3 - 2 * c);
+    }
+
+    function ramp(v, start, end) {
+      return smoothstep((v - start) / (end - start));
+    }
+
+    function angleLerp(a, b, t) {
+      let diff = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
+      if (diff < -Math.PI) diff += Math.PI * 2;
+      return a + diff * t;
+    }
+
+    // Deterministic PRNG (Mulberry32) so valley layout is reproducible across runs
+    function createRNG(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // Minimalist column-major 4x4 Matrix Math
+    const Mat4 = {
+      create() {
+        const m = new Float32Array(16);
+        m[0] = m[5] = m[10] = m[15] = 1;
+        return m;
+      },
+      identity(out) {
+        out.fill(0);
+        out[0] = out[5] = out[10] = out[15] = 1;
+        return out;
+      },
+      perspective(out, fovy, aspect, near, far) {
+        const f = 1.0 / Math.tan(fovy * 0.5);
+        const nf = 1 / (near - far);
+        out.fill(0);
+        out[0] = f / aspect;
+        out[5] = f;
+        out[10] = (far + near) * nf;
+        out[11] = -1;
+        out[14] = (2 * far * near) * nf;
+        return out;
+      },
+      lookAt(out, eye, center, up) {
+        let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+        let len = Math.hypot(zx, zy, zz) || 1;
+        zx /= len; zy /= len; zz /= len;
+
+        let xx = up[1] * zz - up[2] * zy;
+        let xy = up[2] * zx - up[0] * zz;
+        let xz = up[0] * zy - up[1] * zx;
+        len = Math.hypot(xx, xy, xz) || 1;
+        xx /= len; xy /= len; xz /= len;
+
+        const yx = zy * xz - zz * xy;
+        const yy = zz * xx - zx * xz;
+        const yz = zx * xy - zy * xx;
+
+        out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+        out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+        out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+        out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+        out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+        out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+        out[15] = 1;
+        return out;
+      },
+      multiply(out, a, b) {
+        for (let i = 0; i < 4; i++) {
+          const bi0 = b[i * 4], bi1 = b[i * 4 + 1], bi2 = b[i * 4 + 2], bi3 = b[i * 4 + 3];
+          out[i * 4]     = a[0] * bi0 + a[4] * bi1 + a[8]  * bi2 + a[12] * bi3;
+          out[i * 4 + 1] = a[1] * bi0 + a[5] * bi1 + a[9]  * bi2 + a[13] * bi3;
+          out[i * 4 + 2] = a[2] * bi0 + a[6] * bi1 + a[10] * bi2 + a[14] * bi3;
+          out[i * 4 + 3] = a[3] * bi0 + a[7] * bi1 + a[11] * bi2 + a[15] * bi3;
+        }
+        return out;
+      },
+      // Compose TRS matrix: T(x,y,z) * Ry(yaw) * Rx(pitch) * Rz(roll) * S(sx,sy,sz)
+      fromTRS(out, x, y, z, yaw, pitch, roll, sx, sy, sz) {
+        const cy = Math.cos(yaw), syr = Math.sin(yaw);
+        const cx = Math.cos(pitch), sxr = Math.sin(pitch);
+        const cz = Math.cos(roll), szr = Math.sin(roll);
+
+        // R = Ry * Rx * Rz
+        const r00 = cy * cz + syr * sxr * szr;
+        const r01 = -cy * szr + syr * sxr * cz;
+        const r02 = syr * cx;
+
+        const r10 = cx * szr;
+        const r11 = cx * cz;
+        const r12 = -sxr;
+
+        const r20 = -syr * cz + cy * sxr * szr;
+        const r21 = syr * szr + cy * sxr * cz;
+        const r22 = cy * cx;
+
+        out[0] = r00 * sx; out[1] = r10 * sx; out[2] = r20 * sx; out[3] = 0;
+        out[4] = r01 * sy; out[5] = r11 * sy; out[6] = r21 * sy; out[7] = 0;
+        out[8] = r02 * sz; out[9] = r12 * sz; out[10] = r22 * sz; out[11] = 0;
+        out[12] = x;       out[13] = y;       out[14] = z;       out[15] = 1;
+        return out;
+      }
+    };
+
+    // Procedural Web Audio SFX (100% offline, zero audio files)
+    const AudioSFX = {
+      ctx: null,
+      enabled: true,
+      unlock() {
+        if (!this.enabled) return;
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+      playShardPickup(count) {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Ascending pentatonic chime
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+        const base = scale[(count - 1) % scale.length];
+        [base, base * 1.5].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = idx === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.06);
+          gain.gain.exponentialRampToValueAtTime(idx === 0 ? 0.14 : 0.09, now + idx * 0.06 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 0.55);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.06);
+          osc.stop(now + idx * 0.06 + 0.58);
+        });
+      },
+      playJump() {
+        if (!this.enabled) return;
+        this.unlock();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.11);
+        gain.gain.setValueAtTime(0.055, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      }
+    };
+
+    // =========================================================================
+    // 1. WEBGL ENGINE & LOW-POLY MESH BUILDER (离线渲染管线与低多边形建模器)
+    // =========================================================================
+    class MeshBuilder {
+      constructor() {
+        this.pos = [];
+        this.norm = [];
+        this.col = [];
+      }
+
+      addTri(a, b, c, color) {
+        const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        this.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+        this.norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+        this.col.push(
+          color[0], color[1], color[2],
+          color[0], color[1], color[2],
+          color[0], color[1], color[2]
+        );
+      }
+
+      addQuad(a, b, c, d, color) {
+        this.addTri(a, b, c, color);
+        this.addTri(a, c, d, color);
+      }
+
+      // Add box centered at (cx, cy, cz) with dimensions (sx, sy, sz) and optional yaw
+      addBox(cx, cy, cz, sx, sy, sz, color, yaw = 0) {
+        const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const pt = (lx, ly, lz) => [
+          cx + lx * c + lz * s,
+          cy + ly,
+          cz - lx * s + lz * c
+        ];
+        const p000 = pt(-hx, -hy, -hz), p100 = pt(hx, -hy, -hz);
+        const p010 = pt(-hx,  hy, -hz), p110 = pt(hx,  hy, -hz);
+        const p001 = pt(-hx, -hy,  hz), p101 = pt(hx, -hy,  hz);
+        const p011 = pt(-hx,  hy,  hz), p111 = pt(hx,  hy,  hz);
+
+        // Top (+Y), Bottom (-Y), Front (+Z), Back (-Z), Right (+X), Left (-X)
+        this.addQuad(p010, p011, p111, p110, color);
+        this.addQuad(p001, p000, p100, p101, color);
+        this.addQuad(p011, p001, p101, p111, color);
+        this.addQuad(p110, p100, p000, p010, color);
+        this.addQuad(p111, p101, p100, p110, color);
+        this.addQuad(p010, p000, p001, p011, color);
+      }
+
+      // Add tapered cylinder / frustum / cone (rTop = 0 makes a cone)
+      addFrustum(cx, yBot, cz, yTop, rBot, rTop, segs, color, capTop = true, capBot = true, jitter = 0, rng = null) {
+        const ringBot = [];
+        const ringTop = [];
+        for (let i = 0; i < segs; i++) {
+          const ang = (i / segs) * Math.PI * 2;
+          const j1 = jitter && rng ? 1 + (rng() - 0.5) * jitter : 1;
+          const j2 = jitter && rng ? 1 + (rng() - 0.5) * jitter : 1;
+          ringBot.push([cx + Math.cos(ang) * rBot * j1, yBot, cz + Math.sin(ang) * rBot * j1]);
+          ringTop.push([cx + Math.cos(ang) * rTop * j2, yTop, cz + Math.sin(ang) * rTop * j2]);
+        }
+        const cTop = [cx, yTop, cz];
+        const cBot = [cx, yBot, cz];
+
+        for (let i = 0; i < segs; i++) {
+          const ni = (i + 1) % segs;
+          if (rTop > 0.001) {
+            this.addQuad(ringBot[i], ringTop[i], ringTop[ni], ringBot[ni], color);
+          } else {
+            this.addTri(ringBot[i], cTop, ringBot[ni], color);
+          }
+          if (capTop && rTop > 0.001) {
+            this.addTri(cTop, ringTop[ni], ringTop[i], color);
+          }
+          if (capBot && rBot > 0.001) {
+            this.addTri(cBot, ringBot[i], ringBot[ni], color);
+          }
+        }
+      }
+
+      // Add faceted low-poly sphere / rock (UV-geodesic diamond approximation)
+      addLowPolySphere(cx, cy, cz, rx, ry, rz, rings, segs, color, noiseAmp = 0, rng = null) {
+        const verts = [];
+        for (let r = 0; r <= rings; r++) {
+          const phi = (r / rings) * Math.PI;
+          const y = Math.cos(phi);
+          const sr = Math.sin(phi);
+          const row = [];
+          for (let s = 0; s < segs; s++) {
+            const theta = (s / segs) * Math.PI * 2;
+            const n = (noiseAmp > 0 && rng && r > 0 && r < rings) ? (1 + (rng() - 0.5) * noiseAmp) : 1;
+            row.push([
+              cx + Math.cos(theta) * sr * rx * n,
+              cy + y * ry * n,
+              cz + Math.sin(theta) * sr * rz * n
+            ]);
+          }
+          verts.push(row);
+        }
+        for (let r = 0; r < rings; r++) {
+          for (let s = 0; s < segs; s++) {
+            const ns = (s + 1) % segs;
+            const a = verts[r][s], b = verts[r + 1][s];
+            const c = verts[r + 1][ns], d = verts[r][ns];
+            const shade = (r / rings) * 0.14 - 0.06;
+            const col = [
+              clamp(color[0] - shade, 0, 1),
+              clamp(color[1] - shade, 0, 1),
+              clamp(color[2] - shade, 0, 1)
+            ];
+            if (r > 0) this.addTri(a, d, b, col);
+            if (r < rings - 1) this.addTri(d, c, b, col);
+          }
+        }
+      }
+
+      build(gl) {
+        const count = this.pos.length / 3;
+        const posBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.pos), gl.STATIC_DRAW);
+
+        const normBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.norm), gl.STATIC_DRAW);
+
+        const colBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, colBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(this.col), gl.STATIC_DRAW);
+
+        return { posBuf, normBuf, colBuf, count };
+      }
+    }
+
+    // Core WebGL Renderer managing shaders, instancing, and draw calls
+    const Renderer = {
+      gl: null,
+      instExt: null,
+      programs: {},
+      projMat: Mat4.create(),
+      viewMat: Mat4.create(),
+      projViewMat: Mat4.create(),
+      identityMat: Mat4.create(),
+
+      init(canvas) {
+        const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+                || canvas.getContext('experimental-webgl');
+        if (!gl) return false;
+        this.gl = gl;
+        this.instExt = gl.getExtension('ANGLE_instanced_arrays');
+
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+
+        this._initShaders();
+        return true;
+      },
+
+      _compile(type, src) {
+        const gl = this.gl;
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error('Shader compile error: ' + gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      },
+
+      _link(vsSrc, fsSrc) {
+        const gl = this.gl;
+        const p = gl.createProgram();
+        gl.attachShader(p, this._compile(gl.VERTEX_SHADER, vsSrc));
+        gl.attachShader(p, this._compile(gl.FRAGMENT_SHADER, fsSrc));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          throw new Error('Program link error: ' + gl.getProgramInfoLog(p));
+        }
+        return p;
+      },
+
+      _initShaders() {
+        const gl = this.gl;
+
+        // 1) Standard Low-Poly Lit Shader (with aerial perspective fog)
+        const stdVS = `
+          attribute vec3 aPos;
+          attribute vec3 aNormal;
+          attribute vec3 aColor;
+          uniform mat4 uProjView;
+          uniform mat4 uModel;
+          varying vec3 vNormal;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = uModel * vec4(aPos, 1.0);
+            vWorldPos = wp.xyz;
+            vNormal = normalize(mat3(uModel) * aNormal);
+            vColor = aColor;
+            gl_Position = uProjView * wp;
+          }
+        `;
+
+        const litFS = `
+          precision mediump float;
+          varying vec3 vNormal;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          uniform vec3 uSunDir;
+          uniform vec3 uCamPos;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          uniform float uEmissive;
+          uniform float uAlpha;
+          void main() {
+            vec3 N = normalize(vNormal);
+            vec3 L = normalize(uSunDir);
+            vec3 V = normalize(uCamPos - vWorldPos);
+
+            // Soft wrapped sunlight + hemisphere ambient
+            float ndl = dot(N, L);
+            float diff = clamp(ndl * 0.72 + 0.28, 0.0, 1.0);
+            vec3 sunColor = vec3(1.06, 0.96, 0.84);
+            vec3 skyAmb = vec3(0.45, 0.62, 0.84);
+            vec3 gndAmb = vec3(0.38, 0.34, 0.28);
+            vec3 hemi = mix(gndAmb, skyAmb, N.y * 0.5 + 0.5);
+
+            // Subtle warm rim glow
+            float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.14;
+            vec3 lit = vColor * (hemi * 0.62 + sunColor * diff * 0.85) + vec3(1.0, 0.9, 0.72) * rim;
+            lit = mix(lit, vColor * 1.25, uEmissive);
+
+            // Distance fog warmed slightly toward the sun
+            float dist = length(uCamPos - vWorldPos);
+            float fogAmt = 1.0 - exp(-pow(dist * uFogDensity, 1.55));
+            fogAmt = clamp(fogAmt, 0.0, 0.96);
+            float sunScatter = pow(max(dot(-V, L), 0.0), 5.0);
+            vec3 fogCol = mix(uFogColor, vec3(1.0, 0.88, 0.72), sunScatter * 0.45);
+
+            vec3 finalCol = mix(lit, fogCol, fogAmt);
+            gl_FragColor = vec4(finalCol, uAlpha);
+          }
+        `;
+
+        // 2) Instanced Low-Poly Shader (for trees & rocks)
+        const instVS = `
+          attribute vec3 aPos;
+          attribute vec3 aNormal;
+          attribute vec3 aColor;
+          attribute vec4 aInstPosScale;
+          attribute vec4 aInstRotTint;
+          uniform mat4 uProjView;
+          uniform float uTime;
+          uniform float uWindStrength;
+          varying vec3 vNormal;
+          varying vec3 vColor;
+          varying vec3 vWorldPos;
+          void main() {
+            float yaw = aInstRotTint.x;
+            float tiltX = aInstRotTint.y;
+            float tiltZ = aInstRotTint.z;
+            float tint = aInstRotTint.w;
+            float sc = aInstPosScale.w;
+
+            // Gentle breeze sway on upper vertices (leaves/crowns)
+            vec3 p = aPos * sc;
+            float sway = sin(uTime * 1.5 + aInstPosScale.x * 0.23 + aInstPosScale.z * 0.19) * uWindStrength * max(aPos.y - 0.5, 0.0) * 0.06;
+            p.x += sway;
+            p.z += sway * 0.5;
+
+            // Apply slight organic tilt + Y rotation
+            float cy = cos(yaw), sy = sin(yaw);
+            vec3 rp = vec3(
+              p.x * cy + p.z * sy + p.y * tiltX,
+              p.y,
+              -p.x * sy + p.z * cy + p.y * tiltZ
+            );
+            vec3 rn = vec3(
+              aNormal.x * cy + aNormal.z * sy,
+              aNormal.y,
+              -aNormal.x * sy + aNormal.z * cy
+            );
+
+            vec3 wp = rp + aInstPosScale.xyz;
+            vWorldPos = wp;
+            vNormal = normalize(rn);
+            vColor = aColor * tint;
+            gl_Position = uProjView * vec4(wp, 1.0);
+          }
+        `;
+
+        // 3) Procedural Sky Dome Shader
+        const skyVS = `
+          attribute vec3 aPos;
+          uniform mat4 uProjView;
+          uniform vec3 uCamPos;
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(aPos);
+            vec4 wp = vec4(uCamPos + aPos * 420.0, 1.0);
+            gl_Position = uProjView * wp;
+          }
+        `;
+
+        const skyFS = `
+          precision mediump float;
+          varying vec3 vDir;
+          uniform vec3 uSunDir;
+          uniform float uTime;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+          float vnoise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = hash21(i);
+            float b = hash21(i + vec2(1.0, 0.0));
+            float c = hash21(i + vec2(0.0, 1.0));
+            float d = hash21(i + vec2(1.0, 1.0));
+            return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+          }
+
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = clamp(d.y, 0.0, 1.0);
+
+            // Dawnwind Valley morning sky gradient
+            vec3 horizonCol = vec3(0.97, 0.83, 0.67);
+            vec3 midSkyCol  = vec3(0.55, 0.77, 0.91);
+            vec3 zenithCol  = vec3(0.22, 0.48, 0.76);
+            vec3 belowCol   = vec3(0.76, 0.72, 0.68);
+
+            vec3 col = mix(horizonCol, midSkyCol, pow(h, 0.52));
+            col = mix(col, zenithCol, pow(h, 1.45));
+            if (d.y < 0.0) {
+              col = mix(horizonCol, belowCol, clamp(-d.y * 4.0, 0.0, 1.0));
+            }
+
+            // Warm sun disc & soft atmospheric glow
+            float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
+            float halo = pow(sunCos, 6.0) * 0.36 + pow(sunCos, 42.0) * 0.45;
+            float disc = smoothstep(0.9972, 0.9986, sunCos);
+            col += vec3(1.0, 0.85, 0.62) * halo;
+            col = mix(col, vec3(1.0, 0.98, 0.9), disc);
+
+            // Subtle high-altitude procedural clouds
+            if (d.y > 0.04) {
+              vec2 uv = d.xz / (d.y + 0.16) * 1.1 + vec2(uTime * 0.008, uTime * 0.003);
+              float n = vnoise(uv) * 0.6 + vnoise(uv * 2.3 + 4.1) * 0.4;
+              float cloud = smoothstep(0.57, 0.78, n) * smoothstep(0.04, 0.24, d.y) * smoothstep(0.95, 0.35, d.y);
+              vec3 cloudCol = mix(vec3(1.0, 0.95, 0.90), vec3(1.0, 0.86, 0.74), pow(sunCos, 2.0));
+              col = mix(col, cloudCol, cloud * 0.52);
+            }
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+
+        // 4) Stylized Water Shader (animated ripples, shoreline foam, Fresnel reflection)
+        const waterVS = `
+          attribute vec3 aPos;
+          attribute float aDepth;
+          uniform mat4 uProjView;
+          uniform float uTime;
+          varying vec3 vWorldPos;
+          varying float vDepth;
+          varying float vWave;
+          void main() {
+            vec3 p = aPos;
+            float w = sin(p.x * 0.22 + uTime * 1.6) * 0.075 + cos(p.z * 0.19 - uTime * 1.3) * 0.065;
+            p.y += w * smoothstep(0.0, 1.2, aDepth);
+            vWorldPos = p;
+            vDepth = aDepth;
+            vWave = w;
+            gl_Position = uProjView * vec4(p, 1.0);
+          }
+        `;
+
+        const waterFS = `
+          precision mediump float;
+          varying vec3 vWorldPos;
+          varying float vDepth;
+          varying float vWave;
+          uniform vec3 uCamPos;
+          uniform vec3 uSunDir;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          uniform float uTime;
+
+          void main() {
+            if (vDepth < -0.25) discard;
+            vec3 V = normalize(uCamPos - vWorldPos);
+            vec3 L = normalize(uSunDir);
+
+            // Stylized perturbed normal for specular sparkle
+            float nx = cos(vWorldPos.x * 0.45 + uTime * 1.9) * 0.08 + sin(vWorldPos.z * 0.35 - uTime * 1.4) * 0.05;
+            float nz = sin(vWorldPos.z * 0.42 - uTime * 1.7) * 0.08 + cos(vWorldPos.x * 0.31 + uTime * 1.2) * 0.05;
+            vec3 N = normalize(vec3(nx, 1.0, nz));
+
+            // Shallow turquoise to deep cerulean
+            vec3 shallowCol = vec3(0.32, 0.78, 0.78);
+            vec3 deepCol    = vec3(0.14, 0.44, 0.66);
+            float dMix = clamp(vDepth / 4.8, 0.0, 1.0);
+            vec3 waterCol = mix(shallowCol, deepCol, dMix);
+
+            // Fresnel sky reflection
+            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+            vec3 skyReflect = vec3(0.78, 0.87, 0.94);
+            waterCol = mix(waterCol, skyReflect, fresnel * 0.55);
+
+            // Sun specular glints
+            vec3 H = normalize(L + V);
+            float spec = pow(max(dot(N, H), 0.0), 96.0);
+            waterCol += vec3(1.0, 0.94, 0.8) * spec * 0.85;
+
+            // Animated shoreline foam ring
+            float foamWave = sin(vDepth * 7.0 - uTime * 2.8 + vWorldPos.x * 0.25) * 0.5 + 0.5;
+            float shoreFoam = (1.0 - smoothstep(0.0, 0.85, vDepth)) * (0.55 + 0.45 * foamWave);
+            waterCol = mix(waterCol, vec3(0.96, 0.98, 1.0), clamp(shoreFoam, 0.0, 0.85));
+
+            // Distance fog
+            float dist = length(uCamPos - vWorldPos);
+            float fogAmt = clamp(1.0 - exp(-pow(dist * uFogDensity, 1.55)), 0.0, 0.95);
+            vec3 finalCol = mix(waterCol, uFogColor, fogAmt);
+
+            float alpha = clamp(0.68 + dMix * 0.24 + shoreFoam * 0.2, 0.0, 0.93) * smoothstep(-0.1, 0.22, vDepth);
+            gl_FragColor = vec4(finalCol, alpha);
+          }
+        `;
+
+        // Compile & cache attribute/uniform locations
+        const pStd = this._link(stdVS, litFS);
+        this.programs.std = {
+          prog: pStd,
+          aPos: gl.getAttribLocation(pStd, 'aPos'),
+          aNormal: gl.getAttribLocation(pStd, 'aNormal'),
+          aColor: gl.getAttribLocation(pStd, 'aColor'),
+          uProjView: gl.getUniformLocation(pStd, 'uProjView'),
+          uModel: gl.getUniformLocation(pStd, 'uModel'),
+          uSunDir: gl.getUniformLocation(pStd, 'uSunDir'),
+          uCamPos: gl.getUniformLocation(pStd, 'uCamPos'),
+          uFogColor: gl.getUniformLocation(pStd, 'uFogColor'),
+          uFogDensity: gl.getUniformLocation(pStd, 'uFogDensity'),
+          uEmissive: gl.getUniformLocation(pStd, 'uEmissive'),
+          uAlpha: gl.getUniformLocation(pStd, 'uAlpha')
+        };
+
+        const pInst = this._link(instVS, litFS);
+        this.programs.inst = {
+          prog: pInst,
+          aPos: gl.getAttribLocation(pInst, 'aPos'),
+          aNormal: gl.getAttribLocation(pInst, 'aNormal'),
+          aColor: gl.getAttribLocation(pInst, 'aColor'),
+          aInstPosScale: gl.getAttribLocation(pInst, 'aInstPosScale'),
+          aInstRotTint: gl.getAttribLocation(pInst, 'aInstRotTint'),
+          uProjView: gl.getUniformLocation(pInst, 'uProjView'),
+          uTime: gl.getUniformLocation(pInst, 'uTime'),
+          uWindStrength: gl.getUniformLocation(pInst, 'uWindStrength'),
+          uSunDir: gl.getUniformLocation(pInst, 'uSunDir'),
+          uCamPos: gl.getUniformLocation(pInst, 'uCamPos'),
+          uFogColor: gl.getUniformLocation(pInst, 'uFogColor'),
+          uFogDensity: gl.getUniformLocation(pInst, 'uFogDensity'),
+          uEmissive: gl.getUniformLocation(pInst, 'uEmissive'),
+          uAlpha: gl.getUniformLocation(pInst, 'uAlpha')
+        };
+
+        const pSky = this._link(skyVS, skyFS);
+        this.programs.sky = {
+          prog: pSky,
+          aPos: gl.getAttribLocation(pSky, 'aPos'),
+          uProjView: gl.getUniformLocation(pSky, 'uProjView'),
+          uCamPos: gl.getUniformLocation(pSky, 'uCamPos'),
+          uSunDir: gl.getUniformLocation(pSky, 'uSunDir'),
+          uTime: gl.getUniformLocation(pSky, 'uTime')
+        };
+
+        const pWater = this._link(waterVS, waterFS);
+        this.programs.water = {
+          prog: pWater,
+          aPos: gl.getAttribLocation(pWater, 'aPos'),
+          aDepth: gl.getAttribLocation(pWater, 'aDepth'),
+          uProjView: gl.getUniformLocation(pWater, 'uProjView'),
+          uCamPos: gl.getUniformLocation(pWater, 'uCamPos'),
+          uSunDir: gl.getUniformLocation(pWater, 'uSunDir'),
+          uFogColor: gl.getUniformLocation(pWater, 'uFogColor'),
+          uFogDensity: gl.getUniformLocation(pWater, 'uFogDensity'),
+          uTime: gl.getUniformLocation(pWater, 'uTime')
+        };
+      },
+
+      beginFrame(camPos, camTarget, fov, aspect) {
+        const gl = this.gl;
+        Mat4.perspective(this.projMat, fov, aspect, 0.35, 650.0);
+        Mat4.lookAt(this.viewMat, camPos, camTarget, [0, 1, 0]);
+        Mat4.multiply(this.projViewMat, this.projMat, this.viewMat);
+
+        gl.clearColor(CONFIG.FOG_COLOR[0], CONFIG.FOG_COLOR[1], CONFIG.FOG_COLOR[2], 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      },
+
+      drawMesh(mesh, modelMat, camPos, emissive = 0.0, alpha = 1.0, fogDensity = CONFIG.FOG_DENSITY) {
+        const gl = this.gl;
+        const p = this.programs.std;
+        gl.useProgram(p.prog);
+
+        gl.uniformMatrix4fv(p.uProjView, false, this.projViewMat);
+        gl.uniformMatrix4fv(p.uModel, false, modelMat || this.identityMat);
+        gl.uniform3fv(p.uSunDir, CONFIG.SUN_DIR);
+        gl.uniform3fv(p.uCamPos, camPos);
+        gl.uniform3fv(p.uFogColor, CONFIG.FOG_COLOR);
+        gl.uniform1f(p.uFogDensity, fogDensity);
+        gl.uniform1f(p.uEmissive, emissive);
+        gl.uniform1f(p.uAlpha, alpha);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuf);
+        gl.enableVertexAttribArray(p.aPos);
+        gl.vertexAttribPointer(p.aPos, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuf);
+        gl.enableVertexAttribArray(p.aNormal);
+        gl.vertexAttribPointer(p.aNormal, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, mesh.colBuf);
+        gl.enableVertexAttribArray(p.aColor);
+        gl.vertexAttribPointer(p.aColor, 3, gl.FLOAT, false, 0, 0);
+
+        gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      },
+
+      createInstancedBatch(baseBuilder, instances, windStrength) {
+        const gl = this.gl;
+        if (this.instExt) {
+          const baseMesh = baseBuilder.build(gl);
+          const data = new Float32Array(instances.length * 8);
+          for (let i = 0; i < instances.length; i++) {
+            const it = instances[i];
+            const o = i * 8;
+            data[o]     = it.x;
+            data[o + 1] = it.y;
+            data[o + 2] = it.z;
+            data[o + 3] = it.scale;
+            data[o + 4] = it.yaw;
+            data[o + 5] = it.tiltX || 0;
+            data[o + 6] = it.tiltZ || 0;
+            data[o + 7] = it.tint || 1.0;
+          }
+          const instBuf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+          return { isGPUInstanced: true, baseMesh, instBuf, instanceCount: instances.length, windStrength };
+        }
+
+        // Graceful fallback if ANGLE_instanced_arrays is unavailable
+        const baked = new MeshBuilder();
+        const bPos = baseBuilder.pos, bCol = baseBuilder.col;
+        for (let i = 0; i < instances.length; i++) {
+          const it = instances[i];
+          const cy = Math.cos(it.yaw), sy = Math.sin(it.yaw);
+          const sc = it.scale, tint = it.tint || 1.0;
+          for (let v = 0; v < bPos.length; v += 9) {
+            const tri = [];
+            for (let k = 0; k < 3; k++) {
+              const lx = bPos[v + k * 3] * sc;
+              const ly = bPos[v + k * 3 + 1] * sc;
+              const lz = bPos[v + k * 3 + 2] * sc;
+              tri.push([
+                it.x + lx * cy + lz * sy,
+                it.y + ly,
+                it.z - lx * sy + lz * cy
+              ]);
+            }
+            baked.addTri(tri[0], tri[1], tri[2], [
+              bCol[v] * tint, bCol[v + 1] * tint, bCol[v + 2] * tint
+            ]);
+          }
+        }
+        return { isGPUInstanced: false, fallbackMesh: baked.build(gl) };
+      },
+
+      drawInstancedBatch(batch, camPos, time) {
+        if (!batch.isGPUInstanced) {
+          this.drawMesh(batch.fallbackMesh, this.identityMat, camPos, 0.0, 1.0);
+          return;
+        }
+        const gl = this.gl;
+        const ext = this.instExt;
+        const p = this.programs.inst;
+        gl.useProgram(p.prog);
+
+        gl.uniformMatrix4fv(p.uProjView, false, this.projViewMat);
+        gl.uniform1f(p.uTime, time);
+        gl.uniform1f(p.uWindStrength, batch.windStrength);
+        gl.uniform3fv(p.uSunDir, CONFIG.SUN_DIR);
+        gl.uniform3fv(p.uCamPos, camPos);
+        gl.uniform3fv(p.uFogColor, CONFIG.FOG_COLOR);
+        gl.uniform1f(p.uFogDensity, CONFIG.FOG_DENSITY);
+        gl.uniform1f(p.uEmissive, 0.0);
+        gl.uniform1f(p.uAlpha, 1.0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, batch.baseMesh.posBuf);
+        gl.enableVertexAttribArray(p.aPos);
+        gl.vertexAttribPointer(p.aPos, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, batch.baseMesh.normBuf);
+        gl.enableVertexAttribArray(p.aNormal);
+        gl.vertexAttribPointer(p.aNormal, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, batch.baseMesh.colBuf);
+        gl.enableVertexAttribArray(p.aColor);
+        gl.vertexAttribPointer(p.aColor, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, batch.instBuf);
+        gl.enableVertexAttribArray(p.aInstPosScale);
+        gl.vertexAttribPointer(p.aInstPosScale, 4, gl.FLOAT, false, 32, 0);
+        ext.vertexAttribDivisorANGLE(p.aInstPosScale, 1);
+
+        gl.enableVertexAttribArray(p.aInstRotTint);
+        gl.vertexAttribPointer(p.aInstRotTint, 4, gl.FLOAT, false, 32, 16);
+        ext.vertexAttribDivisorANGLE(p.aInstRotTint, 1);
+
+        ext.drawArraysInstancedANGLE(gl.TRIANGLES, 0, batch.baseMesh.count, batch.instanceCount);
+
+        // Reset divisors so standard draw calls stay clean
+        ext.vertexAttribDivisorANGLE(p.aInstPosScale, 0);
+        ext.vertexAttribDivisorANGLE(p.aInstRotTint, 0);
+        gl.disableVertexAttribArray(p.aInstPosScale);
+        gl.disableVertexAttribArray(p.aInstRotTint);
+      }
+    };
+
+    // =========================================================================
+    // 2. TERRAIN (程序化地形：山坡、镜湖、晴光海湾、区域判定与低多边形网格)
+    // =========================================================================
+    const Terrain = {
+      mesh: null,
+      // Key geographical landmarks used by terrain shaping, props, minimap & HUD
+      LANDMARKS: {
+        village:    { x: -34, z: -8,  cn: '晨风村',   en: 'Dawnwind Village' },
+        lake:       { x: 12,  z: -10, cn: '镜湖',     en: 'Mirror Lake' },
+        lighthouse: { x: 60,  z: 24,  cn: '灯塔岬',   en: 'Beacon Cape' },
+        bay:        { x: 42,  z: 62,  cn: '晴光海湾', en: 'Sunlit Bay' },
+        pines:      { x: -64, z: -48, cn: '低语林坡', en: 'Whispering Pines' },
+        northRidge: { x: 14,  z: -74, cn: '北境雪望', en: 'Northern Ridge' }
+      },
+
+      // Deterministic 2D Value Noise
+      _hash(ix, iz) {
+        let n = (ix * 374761393 + iz * 668265263) ^ 0x5bf03635;
+        n = Math.imul(n ^ (n >>> 13), 1274126177);
+        return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+      },
+
+      _noise2D(x, z) {
+        const ix = Math.floor(x), iz = Math.floor(z);
+        const fx = x - ix, fz = z - iz;
+        const ux = fx * fx * (3 - 2 * fx);
+        const uz = fz * fz * (3 - 2 * fz);
+        const a = this._hash(ix, iz);
+        const b = this._hash(ix + 1, iz);
+        const c = this._hash(ix, iz + 1);
+        const d = this._hash(ix + 1, iz + 1);
+        return lerp(lerp(a, b, ux), lerp(c, d, ux), uz) * 2 - 1;
+      },
+
+      fbm(x, z, octaves = 4) {
+        let val = 0, amp = 0.5, freq = 1.0, sum = 0;
+        for (let i = 0; i < octaves; i++) {
+          val += this._noise2D(x * freq, z * freq) * amp;
+          sum += amp;
+          freq *= 2.03;
+          amp *= 0.5;
+        }
+        return val / sum;
+      },
+
+      // Analytical + Procedural heightfield for Dawnwind Valley
+      getHeight(x, z) {
+        // 1. Base rolling green valley hills
+        let h = 5.4
+          + this.fbm(x * 0.015 + 3.1, z * 0.015 - 1.7, 4) * 9.5
+          + this.fbm(x * 0.048, z * 0.048, 2) * 1.65;
+
+        // 2. Northern & Western highlands (rising slopes)
+        const northRise = ramp(-z, 26, 108) * 18.5;
+        const westRise = ramp(-x, 38, 114) * 13.5;
+        h += northRise + westRise;
+
+        // 3. Sunlit Bay (South-East coastal ocean)
+        const coastNoise = this.fbm(x * 0.022 + 7.4, z * 0.022 + 2.1, 2) * 15.0;
+        const seDiag = x * 0.62 + z * 0.78 + coastNoise;
+        const bayCarve = ramp(seDiag, 34, 82);
+        const southBay = ramp(z + coastNoise * 0.6, 54, 98);
+        const oceanMask = Math.max(bayCarve, southBay * 0.85);
+        h = lerp(h, -5.8 + this.fbm(x * 0.04, z * 0.04, 2) * 1.2, oceanMask);
+
+        // 4. Beacon Cape Peninsula & walkable neck connecting to the Lighthouse (60, 24)
+        const dxL = x - 60, dzL = z - 24;
+        const dCape = Math.hypot(dxL, dzL);
+        const capeMound = Math.exp(-(dCape * dCape) / (2 * 18.5 * 18.5));
+        h = Math.max(h, -4.0 + capeMound * 15.4);
+
+        // Connecting walkable ridge from (28, 18) to (58, 24)
+        const tNeck = clamp(((x - 28) * 30 + (z - 18) * 6) / (30 * 30 + 6 * 6), 0, 1);
+        const nx = 28 + 30 * tNeck, nz = 18 + 6 * tNeck;
+        const dNeck = Math.hypot(x - nx, z - nz);
+        const neckRidge = Math.exp(-(dNeck * dNeck) / (2 * 10.5 * 10.5));
+        h = Math.max(h, lerp(-2.5, 4.4 + tNeck * 5.2, neckRidge));
+
+        // Flatten lighthouse summit slightly for clean placement
+        const capeFlat = 1.0 - ramp(dCape, 4.5, 11.5);
+        h = lerp(h, 10.6, capeFlat * 0.92);
+
+        // 5. Mirror Lake basin at (12, -10)
+        const lx = (x - 12) / 21.5;
+        const lz = (z + 10) / 17.5;
+        const lakeNoise = this.fbm(x * 0.06, z * 0.06, 2) * 0.16;
+        const dLake = Math.hypot(lx, lz) + lakeNoise;
+        const lakeCarve = 1.0 - ramp(dLake, 0.58, 1.15);
+        h = lerp(h, -3.9, lakeCarve);
+
+        // 6. Dawnwind Village gentle terrace at (-34, -8)
+        const dVil = Math.hypot(x + 34, z + 8);
+        const vilFlat = 1.0 - ramp(dVil, 13.5, 28.0);
+        h = lerp(h, 6.8, vilFlat * 0.88);
+
+        // 7. Gentle spawn meadow at (-10, 26)
+        const dSpawn = Math.hypot(x + 10, z - 26);
+        const spawnFlat = 1.0 - ramp(dSpawn, 6.0, 16.0);
+        h = lerp(h, 5.6, spawnFlat * 0.6);
+
+        return h;
+      },
+
+      getNormal(x, z) {
+        const eps = 0.6;
+        const hL = this.getHeight(x - eps, z);
+        const hR = this.getHeight(x + eps, z);
+        const hD = this.getHeight(x, z - eps);
+        const hU = this.getHeight(x, z + eps);
+        const nx = hL - hR, ny = 2 * eps, nz = hD - hU;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        return [nx / len, ny / len, nz / len];
+      },
+
+      // Determine current named zone for HUD
+      getAreaInfo(x, z) {
+        if (Math.hypot(x + 34, z + 8) < 27) return this.LANDMARKS.village;
+        if (Math.hypot(x - 60, z - 24) < 23) return this.LANDMARKS.lighthouse;
+        if (Math.hypot((x - 12) / 26, (z + 10) / 22) < 1.18) return this.LANDMARKS.lake;
+        if (z < -48 && x > -30) return this.LANDMARKS.northRidge;
+        if (x < -44 && z < -12) return this.LANDMARKS.pines;
+        if (x * 0.62 + z * 0.78 > 42 || z > 58) return this.LANDMARKS.bay;
+        return { cn: '晨风谷地', en: 'Dawnwind Valley' };
+      },
+
+      // Compute stylized low-poly face color based on altitude, slope & organic variation
+      _pickFaceColor(avgY, ny, cx, cz) {
+        const v = this._noise2D(cx * 0.14, cz * 0.14) * 0.045;
+        // Underwater bed
+        if (avgY < -0.5) {
+          return [0.28 + v, 0.50 + v, 0.54 + v];
+        }
+        // Beach & lake sand
+        if (avgY < 1.25 && ny > 0.78) {
+          return [0.90 + v, 0.82 + v, 0.62 + v];
+        }
+        // Steep cliff rock
+        if (ny < 0.81) {
+          return [0.57 + v, 0.54 + v, 0.51 + v];
+        }
+        // Village plaza warm cobblestone tint
+        if (Math.hypot(cx + 34, cz + 8) < 9.5) {
+          return [0.76 + v, 0.72 + v, 0.64 + v];
+        }
+        // High ridge alpine snow-dusted grass
+        if (avgY > 22.0) {
+          return [0.87 + v, 0.90 + v, 0.93 + v];
+        }
+        // Highland pine grass
+        if (avgY > 13.5) {
+          return [0.36 + v, 0.58 + v, 0.31 + v];
+        }
+        // Sunlit Dawnwind valley meadow
+        const warmth = this._noise2D(cx * 0.045 + 9.2, cz * 0.045) * 0.5 + 0.5;
+        return [
+          lerp(0.42, 0.56, warmth) + v,
+          lerp(0.70, 0.77, warmth) + v,
+          lerp(0.32, 0.37, warmth) + v
+        ];
+      },
+
+      build(gl) {
+        const res = CONFIG.TERRAIN_RES;
+        const half = CONFIG.WORLD_HALF;
+        const step = (half * 2) / res;
+
+        // Precompute height grid for crisp triangle construction
+        const grid = new Float32Array((res + 1) * (res + 1));
+        for (let iz = 0; iz <= res; iz++) {
+          const z = -half + iz * step;
+          for (let ix = 0; ix <= res; ix++) {
+            const x = -half + ix * step;
+            grid[iz * (res + 1) + ix] = this.getHeight(x, z);
+          }
+        }
+
+        const mb = new MeshBuilder();
+        const addFacet = (a, b, c) => {
+          const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+          const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+          let nx = uy * vz - uz * vy;
+          let ny = uz * vx - ux * vz;
+          let nz = ux * vy - uy * vx;
+          const len = Math.hypot(nx, ny, nz) || 1;
+          ny /= len;
+          const avgY = (a[1] + b[1] + c[1]) / 3;
+          const cx = (a[0] + b[0] + c[0]) / 3;
+          const cz = (a[2] + b[2] + c[2]) / 3;
+          const col = this._pickFaceColor(avgY, ny, cx, cz);
+          mb.addTri(a, b, c, col);
+        };
+
+        for (let iz = 0; iz < res; iz++) {
+          const z0 = -half + iz * step;
+          const z1 = z0 + step;
+          for (let ix = 0; ix < res; ix++) {
+            const x0 = -half + ix * step;
+            const x1 = x0 + step;
+            const y00 = grid[iz * (res + 1) + ix];
+            const y10 = grid[iz * (res + 1) + ix + 1];
+            const y01 = grid[(iz + 1) * (res + 1) + ix];
+            const y11 = grid[(iz + 1) * (res + 1) + ix + 1];
+
+            const a = [x0, y00, z0], b = [x0, y01, z1];
+            const c = [x1, y10, z0], d = [x1, y11, z1];
+            // Alternate quad diagonal for organic low-poly triangulation
+            if ((ix + iz) & 1) {
+              addFacet(a, b, c);
+              addFacet(b, d, c);
+            } else {
+              addFacet(a, b, d);
+              addFacet(a, d, c);
+            }
+          }
+        }
+
+        this.mesh = mb.build(gl);
+      }
+    };
+
+    // =========================================================================
+    // 3. SKY & WATER (天空穹顶、晨曦渐变、雾效与风格化湖海波光水面)
+    // =========================================================================
+    const Sky = {
+      domeBuf: null,
+      domeCount: 0,
+      waterPosBuf: null,
+      waterDepthBuf: null,
+      waterCount: 0,
+
+      build(gl) {
+        // 1) Inverted sphere dome for Sky Shader
+        const rings = 14, segs = 24;
+        const pos = [];
+        for (let r = 0; r < rings; r++) {
+          const p0 = (r / rings) * Math.PI;
+          const p1 = ((r + 1) / rings) * Math.PI;
+          for (let s = 0; s < segs; s++) {
+            const t0 = (s / segs) * Math.PI * 2;
+            const t1 = ((s + 1) / segs) * Math.PI * 2;
+            const v00 = [Math.cos(t0) * Math.sin(p0), Math.cos(p0), Math.sin(t0) * Math.sin(p0)];
+            const v10 = [Math.cos(t1) * Math.sin(p0), Math.cos(p0), Math.sin(t1) * Math.sin(p0)];
+            const v01 = [Math.cos(t0) * Math.sin(p1), Math.cos(p1), Math.sin(t0) * Math.sin(p1)];
+            const v11 = [Math.cos(t1) * Math.sin(p1), Math.cos(p1), Math.sin(t1) * Math.sin(p1)];
+            // Inside-facing triangles
+            pos.push(...v00, ...v01, ...v10);
+            pos.push(...v10, ...v01, ...v11);
+          }
+        }
+        this.domeCount = pos.length / 3;
+        this.domeBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.domeBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+
+        // 2) Stylized water plane covering the inland lake & extended ocean bay
+        const wPos = [], wDepth = [];
+        const wRes = 96;
+        const wHalf = 220;
+        const wStep = (wHalf * 2) / wRes;
+        const sampleDepth = (x, z) => {
+          if (Math.abs(x) <= CONFIG.WORLD_HALF && Math.abs(z) <= CONFIG.WORLD_HALF) {
+            return CONFIG.WATER_Y - Terrain.getHeight(x, z);
+          }
+          // Open ocean horizon in South-East, hidden beneath distant mountain backdrop in North-West
+          const se = x * 0.6 + z * 0.8;
+          return se > -15 ? 5.5 : -2.0;
+        };
+
+        for (let iz = 0; iz < wRes; iz++) {
+          const z0 = -wHalf + iz * wStep, z1 = z0 + wStep;
+          for (let ix = 0; ix < wRes; ix++) {
+            const x0 = -wHalf + ix * wStep, x1 = x0 + wStep;
+            const d00 = sampleDepth(x0, z0), d10 = sampleDepth(x1, z0);
+            const d01 = sampleDepth(x0, z1), d11 = sampleDepth(x1, z1);
+            // Skip dry highland quads for performance
+            if (d00 < -0.6 && d10 < -0.6 && d01 < -0.6 && d11 < -0.6) continue;
+
+            const y = CONFIG.WATER_Y;
+            wPos.push(x0, y, z0, x0, y, z1, x1, y, z0);
+            wDepth.push(d00, d01, d10);
+            wPos.push(x0, y, z1, x1, y, z1, x1, y, z0);
+            wDepth.push(d01, d11, d10);
+          }
+        }
+
+        this.waterCount = wPos.length / 3;
+        this.waterPosBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.waterPosBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wPos), gl.STATIC_DRAW);
+
+        this.waterDepthBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.waterDepthBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(wDepth), gl.STATIC_DRAW);
+      },
+
+      renderSky(camPos, time) {
+        const gl = Renderer.gl;
+        const p = Renderer.programs.sky;
+        gl.useProgram(p.prog);
+        gl.depthMask(false);
+        gl.disable(gl.CULL_FACE);
+
+        gl.uniformMatrix4fv(p.uProjView, false, Renderer.projViewMat);
+        gl.uniform3fv(p.uCamPos, camPos);
+        gl.uniform3fv(p.uSunDir, CONFIG.SUN_DIR);
+        gl.uniform1f(p.uTime, time);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.domeBuf);
+        gl.enableVertexAttribArray(p.aPos);
+        gl.vertexAttribPointer(p.aPos, 3, gl.FLOAT, false, 0, 0);
+
+        gl.drawArrays(gl.TRIANGLES, 0, this.domeCount);
+
+        gl.enable(gl.CULL_FACE);
+        gl.depthMask(true);
+      },
+
+      renderWater(camPos, time) {
+        const gl = Renderer.gl;
+        const p = Renderer.programs.water;
+        gl.useProgram(p.prog);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+
+        gl.uniformMatrix4fv(p.uProjView, false, Renderer.projViewMat);
+        gl.uniform3fv(p.uCamPos, camPos);
+        gl.uniform3fv(p.uSunDir, CONFIG.SUN_DIR);
+        gl.uniform3fv(p.uFogColor, CONFIG.FOG_COLOR);
+        gl.uniform1f(p.uFogDensity, CONFIG.FOG_DENSITY);
+        gl.uniform1f(p.uTime, time);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.waterPosBuf);
+        gl.enableVertexAttribArray(p.aPos);
+        gl.vertexAttribPointer(p.aPos, 3, gl.FLOAT, false, 0, 0);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.waterDepthBuf);
+        gl.enableVertexAttribArray(p.aDepth);
+        gl.vertexAttribPointer(p.aDepth, 1, gl.FLOAT, false, 0, 0);
+
+        gl.drawArrays(gl.TRIANGLES, 0, this.waterCount);
+
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+    };
+
+    // =========================================================================
+    // 4. WORLD PROPS, INSTANCING & COLLECTIBLES
+    //    (村庄房屋、灯塔、雪山远景、热气球、实例化散布树与岩石、12 颗星辰碎片)
+    // =========================================================================
+    const WorldProps = {
+      staticLandmarksMesh: null,
+      emissiveLandmarksMesh: null,
+      snowMountainsMesh: null,
+      lighthouseBeamMesh: null,
+      balloonMeshes: [],
+      balloons: [],
+      pineBatch: null,
+      broadleafBatch: null,
+      rockBatch: null,
+      shardMesh: null,
+      shardHaloMesh: null,
+      shards: [],
+      particles: [],
+      particleMesh: null,
+      tmpMat: Mat4.create(),
+
+      build(gl) {
+        const rng = createRNG(20261223);
+        this._buildVillageAndLighthouse(gl);
+        this._buildSnowMountains(gl, rng);
+        this._buildHotAirBalloons(gl);
+        this._buildInstancedFoliageAndRocks(gl, rng);
+        this._buildStarShards(gl);
+      },
+
+      // Village cottages + lake pier + Beacon Cape lighthouse
+      _buildVillageAndLighthouse(gl) {
+        const mb = new MeshBuilder();
+        const emb = new MeshBuilder();
+
+        // Helper: Stylized low-poly cottage with pitched roof, door, windows & chimney
+        const addHouse = (x, z, yaw, w, h, d, roofCol, wallCol) => {
+          const baseY = Terrain.getHeight(x, z) - 0.35;
+          const cy = Math.cos(yaw), sy = Math.sin(yaw);
+          const toWorld = (lx, ly, lz) => [x + lx * cy + lz * sy, baseY + ly, z - lx * sy + lz * cy];
+
+          // Stone foundation & main walls
+          mb.addBox(x, baseY + 0.35, z, w + 0.3, 0.7, d + 0.3, [0.56, 0.54, 0.51], yaw);
+          mb.addBox(x, baseY + 0.65 + h * 0.5, z, w, h, d, wallCol, yaw);
+
+          // Pitched gable roof
+          const ry = baseY + 0.65 + h;
+          const ridgeH = Math.max(w, d) * 0.42;
+          const ov = 0.45;
+          const hw = w * 0.5 + ov, hd = d * 0.5 + ov;
+          const fl = toWorld(-hw, ry - baseY,  hd), fr = toWorld(hw, ry - baseY,  hd);
+          const bl = toWorld(-hw, ry - baseY, -hd), br = toWorld(hw, ry - baseY, -hd);
+          const rf = toWorld(0, ry - baseY + ridgeH,  hd);
+          const rb = toWorld(0, ry - baseY + ridgeH, -hd);
+
+          mb.addQuad(fl, rf, rb, bl, roofCol); // Left slope
+          mb.addQuad(fr, br, rb, rf, roofCol); // Right slope
+          // Gable triangles
+          const gfl = toWorld(-w * 0.5, ry - baseY,  d * 0.5);
+          const gfr = toWorld( w * 0.5, ry - baseY,  d * 0.5);
+          const gbl = toWorld(-w * 0.5, ry - baseY, -d * 0.5);
+          const gbr = toWorld( w * 0.5, ry - baseY, -d * 0.5);
+          const grf = toWorld(0, ry - baseY + ridgeH - 0.12,  d * 0.5);
+          const grb = toWorld(0, ry - baseY + ridgeH - 0.12, -d * 0.5);
+          mb.addTri(gfl, gfr, grf, wallCol);
+          mb.addTri(gbr, gbl, grb, wallCol);
+
+          // Chimney
+          const ch = toWorld(w * 0.25, ry - baseY + ridgeH * 0.65, -d * 0.15);
+          mb.addBox(ch[0], ch[1], ch[2], 0.72, 1.9, 0.72, [0.58, 0.46, 0.41], yaw);
+
+          // Door (front +Z)
+          const door = toWorld(0, 1.55, d * 0.5 + 0.05);
+          mb.addBox(door[0], door[1], door[2], 1.15, 1.9, 0.14, [0.46, 0.30, 0.19], yaw);
+
+          // Warm glowing cottage windows
+          const winCol = [1.0, 0.85, 0.48];
+          const w1 = toWorld(-w * 0.28, 2.0, d * 0.5 + 0.06);
+          const w2 = toWorld( w * 0.28, 2.0, d * 0.5 + 0.06);
+          const w3 = toWorld( w * 0.5 + 0.06, 2.0, 0);
+          emb.addBox(w1[0], w1[1], w1[2], 0.8, 0.8, 0.12, winCol, yaw);
+          emb.addBox(w2[0], w2[1], w2[2], 0.8, 0.8, 0.12, winCol, yaw);
+          emb.addBox(w3[0], w3[1], w3[2], 0.12, 0.8, 0.8, winCol, yaw);
+        };
+
+        // 6 Charming Cottages in Dawnwind Village (-34, -8)
+        const houses = [
+          [-43, -15,  0.55, 5.2, 3.0, 4.4, [0.80, 0.36, 0.26], [0.95, 0.91, 0.82]],
+          [-34, -19,  0.08, 6.0, 3.4, 4.8, [0.32, 0.46, 0.62], [0.96, 0.92, 0.85]],
+          [-23, -15, -0.48, 4.8, 2.9, 4.2, [0.84, 0.44, 0.28], [0.93, 0.88, 0.78]],
+          [-44,  -2,  1.25, 5.0, 3.1, 4.2, [0.74, 0.35, 0.28], [0.94, 0.90, 0.82]],
+          [-24,   2, -1.10, 5.4, 3.1, 4.4, [0.38, 0.54, 0.56], [0.95, 0.91, 0.84]],
+          [-38,   6,  2.55, 4.6, 2.8, 4.0, [0.82, 0.49, 0.26], [0.92, 0.89, 0.80]]
+        ];
+        houses.forEach(h => addHouse(...h));
+
+        // Village central stone well
+        const wellY = Terrain.getHeight(-34, -8);
+        mb.addFrustum(-34, wellY - 0.1, -8, wellY + 1.1, 1.35, 1.25, 8, [0.62, 0.60, 0.57]);
+        mb.addBox(-34 - 1.0, wellY + 1.9, -8, 0.22, 1.9, 0.22, [0.46, 0.31, 0.19]);
+        mb.addBox(-34 + 1.0, wellY + 1.9, -8, 0.22, 1.9, 0.22, [0.46, 0.31, 0.19]);
+        mb.addFrustum(-34, wellY + 2.7, -8, wellY + 3.6, 1.65, 0.0, 4, [0.78, 0.37, 0.27]);
+
+        // Mirror Lake Wooden Pier on West bank (-6, -10)
+        for (let i = 0; i < 6; i++) {
+          const px = -8.5 + i * 1.45;
+          mb.addBox(px, CONFIG.WATER_Y + 0.55, -10, 1.35, 0.18, 2.8, [0.60, 0.43, 0.27]);
+          if (i % 2 === 0) {
+            mb.addBox(px, CONFIG.WATER_Y - 0.6, -11.2, 0.24, 2.5, 0.24, [0.44, 0.30, 0.18]);
+            mb.addBox(px, CONFIG.WATER_Y - 0.6,  -8.8, 0.24, 2.5, 0.24, [0.44, 0.30, 0.18]);
+          }
+        }
+
+        // Beacon Cape Lighthouse at (60, 24)
+        const lx = 60, lz = 24;
+        const ly = Terrain.getHeight(lx, lz) - 0.6;
+        // Stone circular base
+        mb.addFrustum(lx, ly, lz, ly + 2.2, 4.4, 3.8, 10, [0.58, 0.56, 0.54]);
+        // Alternating white & coral-red tapered tower bands
+        const bands = [
+          [2.2,  5.6, 3.3, 2.95, [0.96, 0.95, 0.92]],
+          [5.6,  9.0, 2.95, 2.6, [0.85, 0.29, 0.24]],
+          [9.0, 12.4, 2.6, 2.25, [0.96, 0.95, 0.92]],
+          [12.4, 15.6, 2.25, 1.95, [0.85, 0.29, 0.24]],
+          [15.6, 18.2, 1.95, 1.75, [0.96, 0.95, 0.92]]
+        ];
+        bands.forEach(b => mb.addFrustum(lx, ly + b[0], lz, ly + b[1], b[2], b[3], 10, b[4], false, false));
+        // Gallery balcony
+        mb.addFrustum(lx, ly + 18.2, lz, ly + 18.9, 2.45, 2.45, 10, [0.24, 0.28, 0.34]);
+        // Glowing lantern room
+        emb.addFrustum(lx, ly + 18.9, lz, ly + 21.3, 1.55, 1.55, 8, [1.0, 0.92, 0.62]);
+        // Conical crimson dome roof + spire
+        mb.addFrustum(lx, ly + 21.3, lz, ly + 23.6, 1.95, 0.0, 10, [0.80, 0.25, 0.22]);
+        mb.addFrustum(lx, ly + 23.5, lz, ly + 25.0, 0.14, 0.0, 6, [0.95, 0.82, 0.45]);
+        // Keeper's tiny side cottage attached to lighthouse
+        addHouse(lx - 5.2, lz - 1.5, -0.3, 4.0, 2.6, 3.4, [0.82, 0.30, 0.25], [0.96, 0.94, 0.90]);
+
+        this.staticLandmarksMesh = mb.build(gl);
+        this.emissiveLandmarksMesh = emb.build(gl);
+
+        // Rotating translucent lighthouse beacon cone
+        const beamMb = new MeshBuilder();
+        // Cone pointing along +X from origin
+        const segs = 10, len = 36, rEnd = 5.5;
+        for (let i = 0; i < segs; i++) {
+          const a0 = (i / segs) * Math.PI * 2;
+          const a1 = ((i + 1) / segs) * Math.PI * 2;
+          const p0 = [0, 0, 0];
+          const p1 = [len, Math.cos(a0) * rEnd, Math.sin(a0) * rEnd];
+          const p2 = [len, Math.cos(a1) * rEnd, Math.sin(a1) * rEnd];
+          beamMb.addTri(p0, p1, p2, [1.0, 0.95, 0.72]);
+        }
+        this.lighthouseBeamMesh = beamMb.build(gl);
+        this.lighthouseTopY = ly + 20.1;
+      },
+
+      // Distant snow-capped mountain range framing the Northern & Western horizon
+      _buildSnowMountains(gl, rng) {
+        const mb = new MeshBuilder();
+        const peakCount = 24;
+        for (let i = 0; i < peakCount; i++) {
+          // Sweep around West -> North -> North-East (leaving SE ocean open!)
+          const t = i / (peakCount - 1);
+          const angle = lerp(-Math.PI * 0.92, Math.PI * 0.14, t) + (rng() - 0.5) * 0.08;
+          const dist = 165 + rng() * 58;
+          const px = Math.cos(angle) * dist;
+          const pz = Math.sin(angle) * dist;
+          const height = 46 + rng() * 52;
+          const radius = 26 + rng() * 24;
+          const segs = 6 + Math.floor(rng() * 3);
+
+          // Split mountain into rocky lower body + snowy alpine peak
+          const snowLineY = height * (0.52 + rng() * 0.12);
+          const snowR = radius * (1 - snowLineY / height);
+          const rockCol = [0.43 + rng() * 0.08, 0.47 + rng() * 0.08, 0.55 + rng() * 0.08];
+          const snowCol = [0.93, 0.96, 1.0];
+
+          const baseRing = [], midRing = [];
+          for (let s = 0; s < segs; s++) {
+            const a = (s / segs) * Math.PI * 2 + rng() * 0.2;
+            const jr = 0.78 + rng() * 0.42;
+            baseRing.push([px + Math.cos(a) * radius * jr, -8, pz + Math.sin(a) * radius * jr]);
+            midRing.push([px + Math.cos(a) * snowR * jr, snowLineY + (rng() - 0.5) * 5.0, pz + Math.sin(a) * snowR * jr]);
+          }
+          const apex = [px + (rng() - 0.5) * 6, height, pz + (rng() - 0.5) * 6];
+          for (let s = 0; s < segs; s++) {
+            const ns = (s + 1) % segs;
+            mb.addQuad(baseRing[s], midRing[s], midRing[ns], baseRing[ns], rockCol);
+            mb.addTri(midRing[s], apex, midRing[ns], snowCol);
+          }
+        }
+        this.snowMountainsMesh = mb.build(gl);
+      },
+
+      // Colorful hot air balloons drifting above the valley
+      _buildHotAirBalloons(gl) {
+        const palettes = [
+          [[0.95, 0.42, 0.34], [0.99, 0.85, 0.46]], // Coral & Gold
+          [[0.26, 0.68, 0.72], [0.97, 0.94, 0.85]], // Teal & Cream
+          [[0.64, 0.46, 0.82], [0.98, 0.74, 0.60]], // Lavender & Peach
+          [[0.36, 0.74, 0.52], [0.98, 0.86, 0.42]]  // Mint & Sun
+        ];
+        const configs = [
+          { cx: 10,  cz: -12, r: 28, baseY: 36, speed:  0.11, phase: 0.2, scale: 1.15 },
+          { cx: -28, cz: -24, r: 22, baseY: 44, speed: -0.09, phase: 2.1, scale: 1.0  },
+          { cx: 48,  cz:  10, r: 24, baseY: 34, speed:  0.13, phase: 4.0, scale: 0.95 },
+          { cx: -5,  cz: -60, r: 34, baseY: 50, speed: -0.07, phase: 5.2, scale: 1.25 }
+        ];
+
+        palettes.forEach((pal, idx) => {
+          const mb = new MeshBuilder();
+          // Layered teardrop envelope
+          const rings = [
+            { y: 1.6, r: 0.9 },
+            { y: 3.1, r: 2.3 },
+            { y: 5.0, r: 3.4 },
+            { y: 6.9, r: 3.2 },
+            { y: 8.3, r: 2.0 },
+            { y: 9.0, r: 0.0 }
+          ];
+          const segs = 12;
+          for (let r = 0; r < rings.length - 1; r++) {
+            const r0 = rings[r], r1 = rings[r + 1];
+            for (let s = 0; s < segs; s++) {
+              const a0 = (s / segs) * Math.PI * 2;
+              const a1 = ((s + 1) / segs) * Math.PI * 2;
+              const col = (s % 2 === 0) ? pal[0] : pal[1];
+              const p00 = [Math.cos(a0) * r0.r, r0.y, Math.sin(a0) * r0.r];
+              const p10 = [Math.cos(a1) * r0.r, r0.y, Math.sin(a1) * r0.r];
+              if (r1.r > 0.01) {
+                const p01 = [Math.cos(a0) * r1.r, r1.y, Math.sin(a0) * r1.r];
+                const p11 = [Math.cos(a1) * r1.r, r1.y, Math.sin(a1) * r1.r];
+                mb.addQuad(p00, p01, p11, p10, col);
+              } else {
+                mb.addTri(p00, [0, r1.y, 0], p10, col);
+              }
+            }
+          }
+          // Wicker basket & thin suspension struts
+          mb.addBox(0, 0, 0, 1.35, 1.05, 1.35, [0.64, 0.45, 0.25]);
+          [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]].forEach(c => {
+            mb.addBox(c[0], 1.1, c[1], 0.09, 1.4, 0.09, [0.40, 0.32, 0.24]);
+          });
+          this.balloonMeshes.push(mb.build(gl));
+          this.balloons.push({ ...configs[idx], meshIdx: idx });
+        });
+      },
+
+      // GPU-instanced low-poly pine trees, meadow trees & boulders
+      _buildInstancedFoliageAndRocks(gl, rng) {
+        // 1) Base Pine Tree geometry
+        const pineMb = new MeshBuilder();
+        pineMb.addFrustum(0, -0.2, 0, 1.6, 0.34, 0.22, 6, [0.46, 0.31, 0.20]);
+        pineMb.addFrustum(0, 1.2, 0, 3.6, 1.85, 0.0, 7, [0.22, 0.48, 0.30]);
+        pineMb.addFrustum(0, 2.6, 0, 5.0, 1.45, 0.0, 7, [0.26, 0.55, 0.33]);
+        pineMb.addFrustum(0, 3.9, 0, 6.2, 1.02, 0.0, 7, [0.31, 0.62, 0.36]);
+
+        // 2) Base Broadleaf Meadow Tree geometry
+        const leafMb = new MeshBuilder();
+        leafMb.addFrustum(0, -0.2, 0, 2.1, 0.32, 0.20, 6, [0.49, 0.34, 0.21]);
+        leafMb.addLowPolySphere(0, 3.1, 0, 1.65, 1.55, 1.65, 4, 7, [0.44, 0.72, 0.32], 0.14, rng);
+        leafMb.addLowPolySphere(0.75, 2.5, 0.45, 1.05, 0.95, 1.05, 3, 6, [0.52, 0.77, 0.35], 0.12, rng);
+
+        // 3) Base Faceted Rock geometry
+        const rockMb = new MeshBuilder();
+        rockMb.addLowPolySphere(0, 0.35, 0, 1.15, 0.78, 1.0, 3, 6, [0.60, 0.59, 0.57], 0.36, rng);
+
+        const pineInst = [], leafInst = [], rockInst = [];
+        const isClearOfLandmarks = (x, z) => {
+          if (Math.hypot(x + 34, z + 8) < 22) return false;   // Dawnwind Village
+          if (Math.hypot(x - 60, z - 24) < 13) return false;  // Lighthouse summit
+          if (Math.hypot(x + 10, z - 26) < 9) return false;   // Player spawn
+          if (Math.hypot(x + 5, z + 10) < 7) return false;    // Lake pier
+          return true;
+        };
+
+        // Scatter Pine Trees (favoring slopes & highlands)
+        for (let tries = 0; tries < 900 && pineInst.length < 210; tries++) {
+          const x = (rng() * 2 - 1) * 118;
+          const z = (rng() * 2 - 1) * 118;
+          if (!isClearOfLandmarks(x, z)) continue;
+          const y = Terrain.getHeight(x, z);
+          if (y < 2.8 || y > 22.5) continue;
+          const n = Terrain.getNormal(x, z);
+          if (n[1] < 0.78) continue;
+          // Higher probability on highlands
+          if (y < 8.5 && rng() > 0.35) continue;
+          pineInst.push({
+            x, y: y - 0.15, z,
+            scale: 0.75 + rng() * 0.72,
+            yaw: rng() * Math.PI * 2,
+            tiltX: (rng() - 0.5) * 0.08,
+            tiltZ: (rng() - 0.5) * 0.08,
+            tint: 0.84 + rng() * 0.32
+          });
+        }
+
+        // Scatter Broadleaf Meadow Trees (favoring lowlands, village perimeter & lake banks)
+        for (let tries = 0; tries < 700 && leafInst.length < 105; tries++) {
+          const x = (rng() * 2 - 1) * 105;
+          const z = (rng() * 2 - 1) * 105;
+          if (!isClearOfLandmarks(x, z)) continue;
+          const y = Terrain.getHeight(x, z);
+          if (y < 1.8 || y > 13.5) continue;
+          const n = Terrain.getNormal(x, z);
+          if (n[1] < 0.85) continue;
+          leafInst.push({
+            x, y: y - 0.15, z,
+            scale: 0.78 + rng() * 0.65,
+            yaw: rng() * Math.PI * 2,
+            tiltX: (rng() - 0.5) * 0.06,
+            tiltZ: (rng() - 0.5) * 0.06,
+            tint: 0.86 + rng() * 0.28
+          });
+        }
+
+        // Scatter Rocks (beaches, cliff edges, lake shores, highlands)
+        for (let tries = 0; tries < 750 && rockInst.length < 140; tries++) {
+          const x = (rng() * 2 - 1) * 118;
+          const z = (rng() * 2 - 1) * 118;
+          if (!isClearOfLandmarks(x, z)) continue;
+          const y = Terrain.getHeight(x, z);
+          if (y < -0.25 || y > 24.0) continue;
+          rockInst.push({
+            x, y: y - 0.2, z,
+            scale: 0.65 + rng() * 1.45,
+            yaw: rng() * Math.PI * 2,
+            tiltX: (rng() - 0.5) * 0.2,
+            tiltZ: (rng() - 0.5) * 0.2,
+            tint: 0.82 + rng() * 0.32
+          });
+        }
+
+        this.pineBatch = Renderer.createInstancedBatch(pineMb, pineInst, 1.0);
+        this.broadleafBatch = Renderer.createInstancedBatch(leafMb, leafInst, 1.25);
+        this.rockBatch = Renderer.createInstancedBatch(rockMb, rockInst, 0.0);
+      },
+
+      // 12 Collectible Star Shards thoughtfully placed across landmarks
+      _buildStarShards(gl) {
+        // Faceted golden star-crystal octahedron
+        const mb = new MeshBuilder();
+        const colTop = [1.0, 0.90, 0.42];
+        const colBot = [1.0, 0.72, 0.26];
+        const top = [0, 0.85, 0], bot = [0, -0.85, 0];
+        const r = 0.46;
+        const pts = [[r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r]];
+        for (let i = 0; i < 4; i++) {
+          const ni = (i + 1) % 4;
+          mb.addTri(pts[i], top, pts[ni], colTop);
+          mb.addTri(pts[ni], bot, pts[i], colBot);
+        }
+        this.shardMesh = mb.build(gl);
+
+        // Soft vertical light beacon ring around uncollected shards
+        const hmb = new MeshBuilder();
+        hmb.addFrustum(0, -0.7, 0, 4.6, 0.38, 0.12, 6, [1.0, 0.92, 0.55], false, false);
+        this.shardHaloMesh = hmb.build(gl);
+
+        // Simple diamond particle mesh for pickup bursts
+        const pmb = new MeshBuilder();
+        pmb.addBox(0, 0, 0, 0.24, 0.24, 0.24, [1.0, 0.92, 0.52]);
+        this.particleMesh = pmb.build(gl);
+
+        const coords = [
+          [-6,   14, '初见微光'],        // 1. Right ahead of spawn
+          [-34,  -8, '晨风村水井'],      // 2. Village center plaza
+          [-47, -19, '村西山坡'],        // 3. West village garden
+          [ -2, -10, '镜湖木栈道'],      // 4. Mirror Lake pier
+          [ 25, -24, '镜湖北岸'],        // 5. Mirror Lake northeast bank
+          [ 34,  44, '晴光沙滩'],        // 6. Sunlit Bay beach
+          [ 44,  21, '灯塔小径'],        // 7. Path to Beacon Cape
+          [ 60,  16, '灯塔之下'],        // 8. Beacon Cape Lighthouse
+          [-64, -36, '低语松林'],        // 9. Whispering Pines
+          [ 12, -68, '北境雪望'],        // 10. Northern Ridge overlook
+          [ 56, -26, '东岸高崖'],        // 11. Eastern coastal bluff
+          [-46,  42, '南坡草甸']         // 12. Southwest meadow
+        ];
+
+        this.shards = coords.map((c, idx) => {
+          const groundY = Math.max(Terrain.getHeight(c[0], c[1]), CONFIG.WATER_Y + 0.4);
+          return {
+            id: idx,
+            x: c[0],
+            y: groundY + 1.35,
+            z: c[1],
+            label: c[2],
+            collected: false,
+            phase: idx * 0.7
+          };
+        });
+      },
+
+      spawnBurst(x, y, z) {
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+          const spd = 2.5 + Math.random() * 4.5;
+          this.particles.push({
+            x, y, z,
+            vx: Math.cos(ang) * spd,
+            vy: 3.2 + Math.random() * 4.0,
+            vz: Math.sin(ang) * spd,
+            life: 0.75 + Math.random() * 0.35,
+            maxLife: 1.0
+          });
+        }
+      },
+
+      update(dt, time, player) {
+        // Check shard collection
+        for (let i = 0; i < this.shards.length; i++) {
+          const s = this.shards[i];
+          if (s.collected) continue;
+          const dx = player.x - s.x;
+          const dy = (player.y + 1.0) - s.y;
+          const dz = player.z - s.z;
+          if (dx * dx + dy * dy + dz * dz < 2.25 * 2.25) {
+            s.collected = true;
+            player.shardsCollected++;
+            this.spawnBurst(s.x, s.y, s.z);
+            AudioSFX.playShardPickup(player.shardsCollected);
+            HUD.onShardCollected(player.shardsCollected, s.label);
+          }
+        }
+
+        // Update pickup burst particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const pt = this.particles[i];
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          pt.vy -= 9.5 * dt;
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.z += pt.vz * dt;
+        }
+      },
+
+      renderOpaque(camPos, time) {
+        // Distant snow mountains (reduced fog density so snow peaks stay majestic)
+        Renderer.drawMesh(this.snowMountainsMesh, Renderer.identityMat, camPos, 0.0, 1.0, CONFIG.FOG_DENSITY * 0.52);
+
+        // Static buildings, pier & lighthouse
+        Renderer.drawMesh(this.staticLandmarksMesh, Renderer.identityMat, camPos, 0.0, 1.0);
+        Renderer.drawMesh(this.emissiveLandmarksMesh, Renderer.identityMat, camPos, 0.85, 1.0);
+
+        // Instanced Trees & Rocks
+        Renderer.drawInstancedBatch(this.pineBatch, camPos, time);
+        Renderer.drawInstancedBatch(this.broadleafBatch, camPos, time);
+        Renderer.drawInstancedBatch(this.rockBatch, camPos, time);
+
+        // Drifting Hot Air Balloons
+        for (let i = 0; i < this.balloons.length; i++) {
+          const b = this.balloons[i];
+          const ang = time * b.speed + b.phase;
+          const bx = b.cx + Math.cos(ang) * b.r;
+          const bz = b.cz + Math.sin(ang) * b.r;
+          const by = b.baseY + Math.sin(time * 0.75 + b.phase) * 2.4;
+          const sway = Math.sin(time * 0.9 + b.phase) * 0.05;
+          Mat4.fromTRS(this.tmpMat, bx, by, bz, -ang, sway, sway * 0.6, b.scale, b.scale, b.scale);
+          Renderer.drawMesh(this.balloonMeshes[b.meshIdx], this.tmpMat, camPos, 0.05, 1.0);
+        }
+
+        // Collectible Star Shards (core crystals)
+        for (let i = 0; i < this.shards.length; i++) {
+          const s = this.shards[i];
+          if (s.collected) continue;
+          const bob = Math.sin(time * 2.6 + s.phase) * 0.28;
+          Mat4.fromTRS(this.tmpMat, s.x, s.y + bob, s.z, time * 1.9 + s.phase, 0.25, 0, 1.0, 1.0, 1.0);
+          Renderer.drawMesh(this.shardMesh, this.tmpMat, camPos, 0.82, 1.0);
+        }
+
+        // Sparkle particles
+        for (let i = 0; i < this.particles.length; i++) {
+          const pt = this.particles[i];
+          const sc = clamp(pt.life / pt.maxLife, 0, 1) * 1.2;
+          Mat4.fromTRS(this.tmpMat, pt.x, pt.y, pt.z, time * 5.0 + i, time * 3.0, 0, sc, sc, sc);
+          Renderer.drawMesh(this.particleMesh, this.tmpMat, camPos, 0.95, 1.0);
+        }
+      },
+
+      renderTranslucent(camPos, time) {
+        const gl = Renderer.gl;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        gl.disable(gl.CULL_FACE);
+
+        // Lighthouse rotating warm light beam
+        Mat4.fromTRS(this.tmpMat, 60, this.lighthouseTopY, 24, time * 0.65, 0, -0.06, 1, 1, 1);
+        Renderer.drawMesh(this.lighthouseBeamMesh, this.tmpMat, camPos, 1.0, 0.16);
+
+        // Star shard subtle vertical beacons for sightlines
+        for (let i = 0; i < this.shards.length; i++) {
+          const s = this.shards[i];
+          if (s.collected) continue;
+          const pulse = 0.9 + Math.sin(time * 3.0 + s.phase) * 0.14;
+          Mat4.fromTRS(this.tmpMat, s.x, s.y, s.z, -time * 0.7, 0, 0, pulse, 1.0, pulse);
+          Renderer.drawMesh(this.shardHaloMesh, this.tmpMat, camPos, 0.95, 0.18);
+        }
+
+        gl.enable(gl.CULL_FACE);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+      }
+    };
+
+    // =========================================================================
+    // 5. PLAYER & CAMERA (第三人称角色、移动疾跑跳跃、地形贴合、轨道相机与防穿地)
+    // =========================================================================
+    const Player = {
+      x: CONFIG.SPAWN.x,
+      y: 0,
+      z: CONFIG.SPAWN.z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      facing: Math.PI, // Facing North (-Z) initially
+      grounded: true,
+      coyoteTimer: 0,
+      walkCycle: 0,
+      speedRatio: 0,
+      shardsCollected: 0,
+      currentAreaKey: '',
+
+      // Articulated low-poly character parts
+      parts: {},
+      tmpMat: Mat4.create(),
+
+      // Input state
+      keys: {},
+      touchJoy: { x: 0, y: 0, sprint: false },
+
+      init(gl) {
+        this.resetPosition();
+
+        // Build cute stylized low-poly explorer parts
+        const bodyMb = new MeshBuilder();
+        // Explorer tunic + backpack
+        bodyMb.addFrustum(0, 0.0, 0, 0.92, 0.36, 0.28, 7, [0.23, 0.48, 0.64]);
+        bodyMb.addBox(0, 0.52, -0.32, 0.42, 0.52, 0.24, [0.68, 0.44, 0.24]); // Backpack
+        this.parts.torso = bodyMb.build(gl);
+
+        const headMb = new MeshBuilder();
+        // Head + warm explorer brimmed hat
+        headMb.addLowPolySphere(0, 0.22, 0, 0.28, 0.28, 0.28, 4, 7, [0.97, 0.84, 0.72]);
+        headMb.addFrustum(0, 0.36, 0, 0.44, 0.48, 0.44, 8, [0.85, 0.36, 0.28]); // Hat brim
+        headMb.addFrustum(0, 0.44, 0, 0.70, 0.28, 0.14, 7, [0.85, 0.36, 0.28]); // Hat crown
+        this.parts.head = headMb.build(gl);
+
+        const scarfMb = new MeshBuilder();
+        scarfMb.addBox(0, 0, -0.28, 0.30, 0.08, 0.58, [0.98, 0.78, 0.32]);
+        this.parts.scarf = scarfMb.build(gl);
+
+        const limbMb = new MeshBuilder();
+        limbMb.addBox(0, -0.28, 0, 0.18, 0.56, 0.18, [0.27, 0.32, 0.40]);
+        this.parts.leg = limbMb.build(gl);
+
+        const armMb = new MeshBuilder();
+        armMb.addBox(0, -0.24, 0, 0.15, 0.48, 0.15, [0.28, 0.54, 0.70]);
+        this.parts.arm = armMb.build(gl);
+
+        // Ground contact shadow disc
+        const shMb = new MeshBuilder();
+        shMb.addFrustum(0, 0.04, 0, 0.06, 0.55, 0.55, 10, [0.10, 0.16, 0.18], true, false);
+        this.parts.shadow = shMb.build(gl);
+      },
+
+      resetPosition() {
+        this.x = CONFIG.SPAWN.x;
+        this.z = CONFIG.SPAWN.z;
+        this.y = Terrain.getHeight(this.x, this.z);
+        this.vx = this.vy = this.vz = 0;
+        this.facing = Math.PI;
+        this.grounded = true;
+        Camera.yaw = CONFIG.SPAWN.yaw;
+        Camera.pitch = 0.34;
+        Camera.targetDist = 9.5;
+      },
+
+      triggerJump() {
+        if (this.grounded || this.coyoteTimer > 0) {
+          this.vy = 10.6;
+          this.grounded = false;
+          this.coyoteTimer = 0;
+          AudioSFX.playJump();
+        }
+      },
+
+      update(dt) {
+        // Combine keyboard & touch joystick input
+        let moveF = 0, moveR = 0;
+        if (this.keys['KeyW'] || this.keys['ArrowUp'])    moveF += 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown'])  moveF -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) moveR += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft'])  moveR -= 1;
+
+        moveF += this.touchJoy.y;
+        moveR += this.touchJoy.x;
+
+        const inputMag = Math.hypot(moveF, moveR);
+        const isSprinting = Boolean(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.touchJoy.sprint);
+
+        // Camera horizontal basis vectors
+        const fwdX = -Math.sin(Camera.yaw);
+        const fwdZ = -Math.cos(Camera.yaw);
+        const rightX = Math.cos(Camera.yaw);
+        const rightZ = -Math.sin(Camera.yaw);
+
+        const terrainH = Terrain.getHeight(this.x, this.z);
+        const inWater = terrainH < CONFIG.WATER_Y - 0.55;
+        const baseSpeed = inWater ? 5.6 : (isSprinting ? 14.2 : 8.4);
+
+        let targetVx = 0, targetVz = 0;
+        if (inputMag > 0.05) {
+          const inv = 1 / Math.max(inputMag, 1);
+          const nf = moveF * inv;
+          const nr = moveR * inv;
+          const dirX = fwdX * nf + rightX * nr;
+          const dirZ = fwdZ * nf + rightZ * nr;
+          targetVx = dirX * baseSpeed;
+          targetVz = dirZ * baseSpeed;
+          // Smoothly rotate character toward movement direction
+          const desiredFacing = Math.atan2(dirX, dirZ);
+          this.facing = angleLerp(this.facing, desiredFacing, Math.min(1, dt * 13));
+        }
+
+        // Smooth acceleration & ground friction
+        const accel = this.grounded ? 14.0 : 5.5;
+        this.vx = lerp(this.vx, targetVx, Math.min(1, dt * accel));
+        this.vz = lerp(this.vz, targetVz, Math.min(1, dt * accel));
+
+        // Integrate horizontal position with soft world boundary
+        let nextX = this.x + this.vx * dt;
+        let nextZ = this.z + this.vz * dt;
+        const distFromCenter = Math.hypot(nextX, nextZ);
+        if (distFromCenter > CONFIG.PLAYABLE_RADIUS) {
+          const clampScale = CONFIG.PLAYABLE_RADIUS / distFromCenter;
+          nextX *= clampScale;
+          nextZ *= clampScale;
+        }
+        this.x = nextX;
+        this.z = nextZ;
+
+        // Vertical physics & smooth terrain height snapping
+        const groundY = Math.max(Terrain.getHeight(this.x, this.z), CONFIG.WATER_Y - 0.55);
+        if (this.grounded) {
+          this.coyoteTimer = 0.12;
+          // Allow walking smoothly down slopes without losing ground snap
+          if (this.y - groundY > 0.85) {
+            this.grounded = false;
+          } else {
+            this.y = lerp(this.y, groundY, Math.min(1, dt * 22));
+            this.vy = 0;
+          }
+        } else {
+          this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+          this.vy -= 26.5 * dt;
+          this.y += this.vy * dt;
+          if (this.y <= groundY) {
+            this.y = groundY;
+            this.vy = 0;
+            this.grounded = true;
+          }
+        }
+
+        // Update animation walk cycle
+        const hSpeed = Math.hypot(this.vx, this.vz);
+        this.speedRatio = clamp(hSpeed / 14.2, 0, 1);
+        if (this.grounded && hSpeed > 0.35) {
+          this.walkCycle += dt * (4.5 + hSpeed * 0.82);
+        } else {
+          this.walkCycle += dt * 1.4;
+        }
+
+        // Notify HUD if entered a new area
+        const area = Terrain.getAreaInfo(this.x, this.z);
+        if (area.en !== this.currentAreaKey) {
+          const firstInit = this.currentAreaKey === '';
+          this.currentAreaKey = area.en;
+          HUD.setArea(area, !firstInit);
+        }
+      },
+
+      render(camPos, time) {
+        const moveAmp = this.grounded ? clamp(Math.hypot(this.vx, this.vz) / 8.5, 0, 1.35) : 0.3;
+        const bob = this.grounded ? Math.abs(Math.sin(this.walkCycle)) * 0.12 * moveAmp : 0;
+        const swing = Math.sin(this.walkCycle) * 0.65 * moveAmp;
+        const cy = Math.cos(this.facing), sy = Math.sin(this.facing);
+        const worldOff = (lx, ly, lz) => [
+          this.x + lx * cy + lz * sy,
+          this.y + ly,
+          this.z - lx * sy + lz * cy
+        ];
+
+        // Ground contact shadow (follows exact terrain height under player)
+        const shadowY = Math.max(Terrain.getHeight(this.x, this.z), CONFIG.WATER_Y + 0.02);
+        const shadowScale = clamp(1.0 - (this.y - shadowY) * 0.12, 0.35, 1.0);
+        const gl = Renderer.gl;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        Mat4.fromTRS(this.tmpMat, this.x, shadowY + 0.02, this.z, 0, 0, 0, shadowScale, 1, shadowScale);
+        Renderer.drawMesh(this.parts.shadow, this.tmpMat, camPos, 0.0, 0.34);
+        gl.disable(gl.BLEND);
+
+        // Torso
+        const lean = this.speedRatio * 0.18;
+        Mat4.fromTRS(this.tmpMat, this.x, this.y + 0.56 + bob, this.z, this.facing, lean, 0, 1, 1, 1);
+        Renderer.drawMesh(this.parts.torso, this.tmpMat, camPos);
+
+        // Head & explorer hat
+        Mat4.fromTRS(this.tmpMat, this.x, this.y + 1.48 + bob, this.z, this.facing, lean * 0.4, 0, 1, 1, 1);
+        Renderer.drawMesh(this.parts.head, this.tmpMat, camPos);
+
+        // Fluttering golden scarf
+        const flutter = Math.sin(time * 8.0 + this.walkCycle) * (0.08 + this.speedRatio * 0.28);
+        const scPos = worldOff(0, 1.40 + bob, -0.14);
+        Mat4.fromTRS(this.tmpMat, scPos[0], scPos[1], scPos[2], this.facing, 0.35 + flutter, 0, 1, 1, 1);
+        Renderer.drawMesh(this.parts.scarf, this.tmpMat, camPos);
+
+        // Left & Right Legs
+        const ll = worldOff(-0.14, 0.56 + bob * 0.4, 0);
+        const rl = worldOff( 0.14, 0.56 + bob * 0.4, 0);
+        Mat4.fromTRS(this.tmpMat, ll[0], ll[1], ll[2], this.facing,  swing, 0, 1, 1, 1);
+        Renderer.drawMesh(this.parts.leg, this.tmpMat, camPos);
+        Mat4.fromTRS(this.tmpMat, rl[0], rl[1], rl[2], this.facing, -swing, 0, 1, 1, 1);
+        Renderer.drawMesh(this.parts.leg, this.tmpMat, camPos);
+
+        // Left & Right Arms
+        const la = worldOff(-0.37, 1.32 + bob, 0);
+        const ra = worldOff( 0.37, 1.32 + bob, 0);
+        Mat4.fromTRS(this.tmpMat, la[0], la[1], la[2], this.facing, -swing * 0.85,  0.12, 1, 1, 1);
+        Renderer.drawMesh(this.parts.arm, this.tmpMat, camPos);
+        Mat4.fromTRS(this.tmpMat, ra[0], ra[1], ra[2], this.facing,  swing * 0.85, -0.12, 1, 1, 1);
+        Renderer.drawMesh(this.parts.arm, this.tmpMat, camPos);
+      }
+    };
+
+    // Third-person Orbit Camera with Terrain Anti-Clipping
+    const Camera = {
+      yaw: CONFIG.SPAWN.yaw,
+      pitch: 0.34,
+      dist: 9.5,
+      targetDist: 9.5,
+      minDist: 4.5,
+      maxDist: 20.0,
+      pos: [0, 8, 12],
+      target: [0, 5, 0],
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+
+      update(dt, player) {
+        // Smooth follow target slightly above character shoulders
+        const desiredTx = player.x;
+        const desiredTy = player.y + 1.85;
+        const desiredTz = player.z;
+        const followRate = Math.min(1, dt * 12);
+        this.target[0] = lerp(this.target[0], desiredTx, followRate);
+        this.target[1] = lerp(this.target[1], desiredTy, followRate);
+        this.target[2] = lerp(this.target[2], desiredTz, followRate);
+
+        this.dist = lerp(this.dist, this.targetDist, Math.min(1, dt * 10));
+
+        // Ray direction from target to camera
+        const cosP = Math.cos(this.pitch);
+        const sinP = Math.sin(this.pitch);
+        const dirX = Math.sin(this.yaw) * cosP;
+        const dirY = sinP;
+        const dirZ = Math.cos(this.yaw) * cosP;
+
+        // Multi-step terrain ray march so camera NEVER clips underground
+        let safeDist = this.dist;
+        const steps = 10;
+        const clearance = 0.85;
+        for (let i = 1; i <= steps; i++) {
+          const d = (this.dist * i) / steps;
+          const sx = this.target[0] + dirX * d;
+          const sy = this.target[1] + dirY * d;
+          const sz = this.target[2] + dirZ * d;
+          const groundH = Math.max(Terrain.getHeight(sx, sz), CONFIG.WATER_Y + 0.15);
+          if (sy < groundH + clearance) {
+            safeDist = Math.max(2.2, d - 0.6);
+            break;
+          }
+        }
+
+        let cx = this.target[0] + dirX * safeDist;
+        let cy = this.target[1] + dirY * safeDist;
+        let cz = this.target[2] + dirZ * safeDist;
+
+        // Final hard height floor at camera point
+        const camGround = Math.max(Terrain.getHeight(cx, cz), CONFIG.WATER_Y + 0.2);
+        if (cy < camGround + clearance) {
+          cy = camGround + clearance;
+        }
+
+        this.pos[0] = cx;
+        this.pos[1] = cy;
+        this.pos[2] = cz;
+      }
+    };
+
+    // =========================================================================
+    // 6. HUD (区域名、收集计数、小地图、任务条、指南针条与操作提示)
+    // =========================================================================
+    const HUD = {
+      elAreaCn: null,
+      elAreaEn: null,
+      elQuest: null,
+      elShardText: null,
+      elShardBox: null,
+      elToast: null,
+      toastTimer: 0,
+      minimapCanvas: null,
+      minimapCtx: null,
+      minimapBg: null,
+      compassCanvas: null,
+      compassCtx: null,
+
+      init() {
+        this.elAreaCn = document.getElementById('area-name-cn');
+        this.elAreaEn = document.getElementById('area-name-en');
+        this.elQuest = document.getElementById('quest-text');
+        this.elShardText = document.getElementById('shard-count-text');
+        this.elShardBox = document.getElementById('shard-counter');
+        this.elToast = document.getElementById('toast-banner');
+
+        this.minimapCanvas = document.getElementById('minimap-canvas');
+        this.minimapCtx = this.minimapCanvas.getContext('2d');
+        this.compassCanvas = document.getElementById('compass-canvas');
+        this.compassCtx = this.compassCanvas.getContext('2d');
+
+        this._bakeMinimapTerrain();
+        this.resize();
+      },
+
+      // Pre-render procedural terrain contours onto an offscreen canvas for fast 60fps minimap
+      _bakeMinimapTerrain() {
+        const size = 180;
+        const off = document.createElement('canvas');
+        off.width = size;
+        off.height = size;
+        const ctx = off.getContext('2d');
+        const img = ctx.createImageData(size, size);
+        const data = img.data;
+        const half = CONFIG.WORLD_HALF;
+
+        for (let py = 0; py < size; py++) {
+          const z = ((py / size) * 2 - 1) * half;
+          for (let px = 0; px < size; px++) {
+            const x = ((px / size) * 2 - 1) * half;
+            const h = Terrain.getHeight(x, z);
+            const idx = (py * size + px) * 4;
+            let r, g, b;
+            if (h < CONFIG.WATER_Y) {
+              const depth = clamp(-h / 5.5, 0, 1);
+              r = lerp(52, 26, depth);
+              g = lerp(142, 86, depth);
+              b = lerp(164, 128, depth);
+            } else if (h < 1.3) {
+              r = 216; g = 196; b = 148; // Sandy shoreline
+            } else if (h < 12.0) {
+              const band = Math.floor(h / 2.6) * 7;
+              r = 92 + band; g = 156 + band; b = 82 + band * 0.5;
+            } else if (h < 21.0) {
+              const band = Math.floor((h - 12) / 3.0) * 8;
+              r = 68 + band; g = 122 + band; b = 68 + band;
+            } else {
+              r = 214; g = 224; b = 232; // Alpine ridge
+            }
+            // Subtle elevation contour lines
+            if (h > 0.3 && Math.abs((h % 4.0) - 2.0) < 0.14) {
+              r *= 0.88; g *= 0.88; b *= 0.88;
+            }
+            data[idx] = r;
+            data[idx + 1] = g;
+            data[idx + 2] = b;
+            data[idx + 3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+
+        // Draw tiny static village & lighthouse landmark dots on baked minimap
+        const toMap = (wx, wz) => [((wx / half) * 0.5 + 0.5) * size, ((wz / half) * 0.5 + 0.5) * size];
+        const [vx, vz] = toMap(-34, -8);
+        ctx.fillStyle = '#f2d9b1';
+        ctx.strokeStyle = '#6c3a2c';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(vx, vz, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const [lx, lz] = toMap(60, 24);
+        ctx.fillStyle = '#ff6b57';
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(lx, lz, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        this.minimapBg = off;
+      },
+
+      resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const mRect = this.minimapCanvas.getBoundingClientRect();
+        this.minimapCanvas.width = Math.max(1, Math.round(mRect.width * dpr));
+        this.minimapCanvas.height = Math.max(1, Math.round(mRect.height * dpr));
+
+        const cRect = this.compassCanvas.getBoundingClientRect();
+        this.compassCanvas.width = Math.max(1, Math.round(cRect.width * dpr));
+        this.compassCanvas.height = Math.max(1, Math.round(cRect.height * dpr));
+      },
+
+      setArea(area, announce) {
+        this.elAreaCn.textContent = area.cn;
+        this.elAreaEn.textContent = area.en;
+        if (announce) {
+          this.showToast(`进入区域 · ${area.cn}`);
+        }
+      },
+
+      onShardCollected(count, label) {
+        this.elShardText.textContent = `${count} / ${CONFIG.SHARD_TOTAL}`;
+        this.elShardBox.classList.remove('pop');
+        void this.elShardBox.offsetWidth;
+        this.elShardBox.classList.add('pop');
+        setTimeout(() => this.elShardBox.classList.remove('pop'), 240);
+
+        if (count >= CONFIG.SHARD_TOTAL) {
+          this.elQuest.textContent = '已完成：集齐全部 12 颗星辰碎片！继续自由探索晨风谷地';
+          this.showToast('全部 12 颗星辰碎片已收集完成！');
+        } else {
+          this.elQuest.textContent = `漫游晨风谷地，寻找散落的星辰碎片（已收集 ${count}/${CONFIG.SHARD_TOTAL}）`;
+          this.showToast(`获得星辰碎片 · ${label} (${count}/${CONFIG.SHARD_TOTAL})`);
+        }
+      },
+
+      showToast(text) {
+        this.elToast.textContent = text;
+        this.elToast.classList.add('visible');
+        this.toastTimer = 2.6;
+      },
+
+      update(dt, time, player, camera) {
+        if (this.toastTimer > 0) {
+          this.toastTimer -= dt;
+          if (this.toastTimer <= 0) {
+            this.elToast.classList.remove('visible');
+          }
+        }
+        this._drawMinimap(time, player, camera);
+        this._drawCompass(player, camera);
+      },
+
+      _drawMinimap(time, player, camera) {
+        const ctx = this.minimapCtx;
+        const w = this.minimapCanvas.width;
+        const h = this.minimapCanvas.height;
+        const half = CONFIG.WORLD_HALF;
+        const toMap = (wx, wz) => [((wx / half) * 0.5 + 0.5) * w, ((wz / half) * 0.5 + 0.5) * h];
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(this.minimapBg, 0, 0, w, h);
+
+        // Uncollected Star Shards as softly pulsing golden dots
+        const pulse = 0.8 + Math.sin(time * 4.5) * 0.25;
+        for (let i = 0; i < WorldProps.shards.length; i++) {
+          const s = WorldProps.shards[i];
+          if (s.collected) continue;
+          const [sx, sy] = toMap(s.x, s.z);
+          ctx.fillStyle = 'rgba(255, 212, 107, 0.35)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, w * 0.036 * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#ffe17d';
+          ctx.beginPath();
+          ctx.arc(sx, sy, w * 0.019, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Player position & camera view cone
+        const [px, py] = toMap(player.x, player.z);
+        // Camera forward angle on minimap (+X right, +Z down)
+        const camDirAngle = Math.atan2(-Math.cos(camera.yaw), -Math.sin(camera.yaw));
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(camDirAngle);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, w * 0.16, -0.45, 0.45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Player directional arrow dot
+        const pAngle = Math.atan2(Math.cos(player.facing), Math.sin(player.facing));
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(pAngle);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#142030';
+        ctx.lineWidth = Math.max(1.5, w * 0.012);
+        const r = w * 0.038;
+        ctx.beginPath();
+        ctx.moveTo(r * 1.35, 0);
+        ctx.lineTo(-r, -r * 0.85);
+        ctx.lineTo(-r * 0.45, 0);
+        ctx.lineTo(-r, r * 0.85);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      },
+
+      _drawCompass(player, camera) {
+        const ctx = this.compassCtx;
+        const w = this.compassCanvas.width;
+        const h = this.compassCanvas.height;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Heading in degrees: 0 = North (-Z), 90 = East (+X), 180 = South (+Z), 270 = West (-X)
+        const fx = -Math.sin(camera.yaw);
+        const fz = -Math.cos(camera.yaw);
+        let headingDeg = Math.atan2(fx, -fz) * (180 / Math.PI);
+        if (headingDeg < 0) headingDeg += 360;
+
+        const fovSpanDeg = 135; // Degrees visible across the compass strip
+        const pxPerDeg = w / fovSpanDeg;
+
+        const drawAtDeg = (deg, drawFn) => {
+          let diff = ((deg - headingDeg + 540) % 360) - 180;
+          if (Math.abs(diff) > fovSpanDeg * 0.56) return;
+          const x = w * 0.5 + diff * pxPerDeg;
+          const edgeFade = clamp(1 - Math.abs(diff) / (fovSpanDeg * 0.52), 0, 1);
+          drawFn(x, edgeFade);
+        };
+
+        // Tick marks every 15 degrees + cardinal labels
+        const labels = {
+          0: 'N', 45: 'NE', 90: 'E', 135: 'SE',
+          180: 'S', 225: 'SW', 270: 'W', 315: 'NW'
+        };
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (let deg = 0; deg < 360; deg += 15) {
+          drawAtDeg(deg, (x, fade) => {
+            const label = labels[deg];
+            const isMajor = deg % 90 === 0;
+            ctx.strokeStyle = `rgba(255, 244, 224, ${fade * (isMajor ? 0.55 : 0.28)})`;
+            ctx.lineWidth = 1.2 * dpr;
+            ctx.beginPath();
+            ctx.moveTo(x, h * (label ? 0.72 : 0.62));
+            ctx.lineTo(x, h * 0.90);
+            ctx.stroke();
+
+            if (label) {
+              ctx.fillStyle = isMajor
+                ? (deg === 0 ? `rgba(255, 212, 107, ${fade})` : `rgba(255, 248, 236, ${fade * 0.96})`)
+                : `rgba(255, 244, 224, ${fade * 0.68})`;
+              ctx.font = `${isMajor ? 700 : 600} ${(isMajor ? 12 : 10) * dpr}px sans-serif`;
+              ctx.fillText(label, x, h * 0.44);
+            }
+          });
+        }
+
+        // Uncollected Star Shard markers along compass strip
+        for (let i = 0; i < WorldProps.shards.length; i++) {
+          const s = WorldProps.shards[i];
+          if (s.collected) continue;
+          const dx = s.x - player.x;
+          const dz = s.z - player.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 95) continue;
+          let bearing = Math.atan2(dx, -dz) * (180 / Math.PI);
+          if (bearing < 0) bearing += 360;
+          drawAtDeg(bearing, (x, fade) => {
+            const proximity = clamp(1 - dist / 95, 0.35, 1);
+            const r = (2.6 + proximity * 1.4) * dpr;
+            ctx.fillStyle = `rgba(255, 212, 107, ${fade * proximity})`;
+            ctx.beginPath();
+            ctx.moveTo(x, h * 0.80 - r);
+            ctx.lineTo(x + r, h * 0.80);
+            ctx.lineTo(x, h * 0.80 + r);
+            ctx.lineTo(x - r, h * 0.80);
+            ctx.closePath();
+            ctx.fill();
+          });
+        }
+      }
+    };
+
+    // =========================================================================
+    // 7. INPUT BINDING & MAIN LOOP (输入控制、窗口自适应、帧间隔截断主循环)
+    // =========================================================================
+    const Game = {
+      canvas: null,
+      lastTime: 0,
+      elapsed: 0,
+
+      start() {
+        try {
+          this.canvas = document.getElementById('game-canvas');
+          if (!Renderer.init(this.canvas)) {
+            document.getElementById('error-overlay').style.display = 'flex';
+            return;
+          }
+
+          Terrain.build(Renderer.gl);
+          Sky.build(Renderer.gl);
+          WorldProps.build(Renderer.gl);
+          Player.init(Renderer.gl);
+          HUD.init();
+
+          this._bindEvents();
+          this._handleResize();
+
+          this.lastTime = performance.now();
+          HUD.showToast('欢迎来到晨风谷地 · Dawnwind Valley v0.1');
+          requestAnimationFrame((t) => this._loop(t));
+        } catch (err) {
+          console.error(err);
+          document.getElementById('error-overlay').style.display = 'flex';
+        }
+      },
+
+      _handleResize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+        const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+        if (this.canvas.width !== w || this.canvas.height !== h) {
+          this.canvas.width = w;
+          this.canvas.height = h;
+        }
+        Renderer.gl.viewport(0, 0, w, h);
+        HUD.resize();
+      },
+
+      _bindEvents() {
+        window.addEventListener('resize', () => this._handleResize());
+
+        // Keyboard controls
+        window.addEventListener('keydown', (e) => {
+          AudioSFX.unlock();
+          Player.keys[e.code] = true;
+          if (e.code === 'Space') {
+            e.preventDefault();
+            Player.triggerJump();
+          }
+        });
+        window.addEventListener('keyup', (e) => {
+          Player.keys[e.code] = false;
+        });
+        window.addEventListener('blur', () => {
+          Player.keys = {};
+          Camera.dragging = false;
+          this.canvas.classList.remove('dragging');
+        });
+
+        // Mouse drag orbit + wheel zoom
+        this.canvas.addEventListener('mousedown', (e) => {
+          AudioSFX.unlock();
+          if (e.button === 0 || e.button === 2) {
+            Camera.dragging = true;
+            Camera.lastX = e.clientX;
+            Camera.lastY = e.clientY;
+            this.canvas.classList.add('dragging');
+          }
+        });
+        window.addEventListener('mousemove', (e) => {
+          if (!Camera.dragging) return;
+          const dx = e.clientX - Camera.lastX;
+          const dy = e.clientY - Camera.lastY;
+          Camera.lastX = e.clientX;
+          Camera.lastY = e.clientY;
+          Camera.yaw -= dx * 0.0062;
+          Camera.pitch = clamp(Camera.pitch + dy * 0.0052, -0.06, 1.22);
+        });
+        window.addEventListener('mouseup', () => {
+          Camera.dragging = false;
+          this.canvas.classList.remove('dragging');
+        });
+        this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        this.canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          Camera.targetDist = clamp(Camera.targetDist + Math.sign(e.deltaY) * 1.1, Camera.minDist, Camera.maxDist);
+        }, { passive: false });
+
+        // HUD buttons
+        const btnAudio = document.getElementById('btn-audio');
+        const audioLabel = document.getElementById('audio-label');
+        btnAudio.addEventListener('click', () => {
+          AudioSFX.enabled = !AudioSFX.enabled;
+          audioLabel.textContent = AudioSFX.enabled ? '音效: 开' : '音效: 关';
+          if (AudioSFX.enabled) AudioSFX.unlock();
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', () => {
+          Player.resetPosition();
+          HUD.showToast('已返回晨风谷地起点');
+        });
+
+        // Touch controls (auto-enabled on touch interaction)
+        this._bindTouchControls();
+      },
+
+      _bindTouchControls() {
+        const touchUI = document.getElementById('touch-controls');
+        const joyZone = document.getElementById('joy-zone');
+        const joyKnob = document.getElementById('joy-knob');
+        const btnJump = document.getElementById('btn-jump-touch');
+        const btnSprint = document.getElementById('btn-sprint-touch');
+
+        const revealTouch = () => { touchUI.style.display = 'block'; };
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+          revealTouch();
+        }
+
+        // Camera drag via canvas touch
+        let camTouchId = null, lastTx = 0, lastTy = 0;
+        this.canvas.addEventListener('touchstart', (e) => {
+          revealTouch();
+          AudioSFX.unlock();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (camTouchId === null) {
+              camTouchId = t.identifier;
+              lastTx = t.clientX;
+              lastTy = t.clientY;
+            }
+          }
+        }, { passive: true });
+
+        this.canvas.addEventListener('touchmove', (e) => {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === camTouchId) {
+              const dx = t.clientX - lastTx;
+              const dy = t.clientY - lastTy;
+              lastTx = t.clientX;
+              lastTy = t.clientY;
+              Camera.yaw -= dx * 0.0075;
+              Camera.pitch = clamp(Camera.pitch + dy * 0.006, -0.06, 1.22);
+            }
+          }
+        }, { passive: true });
+
+        const endCamTouch = (e) => {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === camTouchId) camTouchId = null;
+          }
+        };
+        this.canvas.addEventListener('touchend', endCamTouch);
+        this.canvas.addEventListener('touchcancel', endCamTouch);
+
+        // Virtual joystick
+        let joyId = null;
+        const updateJoy = (clientX, clientY) => {
+          const rect = joyZone.getBoundingClientRect();
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.5;
+          const maxR = rect.width * 0.38;
+          let dx = clientX - cx, dy = clientY - cy;
+          const d = Math.hypot(dx, dy);
+          if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+          Player.touchJoy.x = dx / maxR;
+          Player.touchJoy.y = -dy / maxR;
+        };
+
+        joyZone.addEventListener('touchstart', (e) => {
+          e.stopPropagation();
+          const t = e.changedTouches[0];
+          joyId = t.identifier;
+          updateJoy(t.clientX, t.clientY);
+        }, { passive: true });
+
+        joyZone.addEventListener('touchmove', (e) => {
+          e.stopPropagation();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            if (t.identifier === joyId) updateJoy(t.clientX, t.clientY);
+          }
+        }, { passive: true });
+
+        const resetJoy = (e) => {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === joyId) {
+              joyId = null;
+              joyKnob.style.transform = 'translate(0px, 0px)';
+              Player.touchJoy.x = 0;
+              Player.touchJoy.y = 0;
+            }
+          }
+        };
+        joyZone.addEventListener('touchend', resetJoy);
+        joyZone.addEventListener('touchcancel', resetJoy);
+
+        btnJump.addEventListener('touchstart', (e) => {
+          e.stopPropagation();
+          btnJump.classList.add('active');
+          Player.triggerJump();
+        }, { passive: true });
+        btnJump.addEventListener('touchend', () => btnJump.classList.remove('active'));
+
+        btnSprint.addEventListener('touchstart', (e) => {
+          e.stopPropagation();
+          Player.touchJoy.sprint = !Player.touchJoy.sprint;
+          btnSprint.classList.toggle('active', Player.touchJoy.sprint);
+        }, { passive: true });
+      },
+
+      _loop(now) {
+        // Clamp frame delta to prevent physics spikes on tab switch
+        const dt = Math.min(Math.max((now - this.lastTime) / 1000, 0.001), CONFIG.MAX_DT);
+        this.lastTime = now;
+        this.elapsed += dt;
+
+        // 1. Update simulation
+        Player.update(dt);
+        Camera.update(dt, Player);
+        WorldProps.update(dt, this.elapsed, Player);
+
+        // 2. Render 3D scene
+        const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+        const fov = (56 + Player.speedRatio * 4.5) * (Math.PI / 180);
+        Renderer.beginFrame(Camera.pos, Camera.target, fov, aspect);
+
+        Sky.renderSky(Camera.pos, this.elapsed);
+        Renderer.drawMesh(Terrain.mesh, Renderer.identityMat, Camera.pos);
+        WorldProps.renderOpaque(Camera.pos, this.elapsed);
+        Player.render(Camera.pos, this.elapsed);
+        Sky.renderWater(Camera.pos, this.elapsed);
+        WorldProps.renderTranslucent(Camera.pos, this.elapsed);
+
+        // 3. Update 2D HUD overlays
+        HUD.update(dt, this.elapsed, Player, Camera);
+
+        requestAnimationFrame((t) => this._loop(t));
+      }
+    };
+
+    window.onload = function () {
+      Game.start();
+    };
+  })();
+  </script>
+</body>
+</html>

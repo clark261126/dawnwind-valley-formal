@@ -1,0 +1,23 @@
+import { chromium } from 'playwright-core';
+import fs from 'fs';
+const exe = fs.readdirSync(process.env.HOME+'/.cache/ms-playwright').find(d=>d.startsWith('chromium_headless_shell'));
+const path = `${process.env.HOME}/.cache/ms-playwright/${exe}/chrome-headless-shell-linux64/chrome-headless-shell`;
+const browser = await chromium.launch({executablePath:path, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--no-sandbox']});
+const page = await browser.newPage({viewport:{width:1280,height:720}});
+const errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+await page.goto('file:///home/hatch/workspace/dawnwind-valley-formal/game/index.html?t='+Date.now());
+await page.waitForTimeout(6000);
+const fps = await page.evaluate(()=>new Promise(r=>{let n=0;const t0=performance.now();function f(){n++;if(performance.now()-t0<3000)requestAnimationFrame(f);else r(n/3)}requestAnimationFrame(f)}));
+await page.screenshot({path:'/home/hatch/workspace/dawnwind-valley-formal/screenshots/01-spawn.png'});
+// aerial: try debug keys? just mouse drag up + zoom out
+await page.mouse.move(640,360); await page.mouse.down(); await page.mouse.move(640,120,{steps:20}); await page.mouse.up();
+await page.mouse.wheel(0,-1200); await page.waitForTimeout(1500);
+await page.screenshot({path:'/home/hatch/workspace/dawnwind-valley-formal/screenshots/02-aerial.png'});
+await page.keyboard.press('KeyT'); await page.waitForTimeout(400);
+await page.keyboard.press('KeyT'); await page.waitForTimeout(400);
+await page.keyboard.press('KeyT'); await page.waitForTimeout(1500);
+await page.screenshot({path:'/home/hatch/workspace/dawnwind-valley-formal/screenshots/03-night.png'});
+console.log('FPS',fps.toFixed(1),'ERRORS',errors.length,errors.slice(0,3));
+await browser.close();
