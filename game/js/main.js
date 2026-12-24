@@ -112,6 +112,18 @@ function buildSkyDome(top, horizon) {
 
 // ---------------------------------------------------------------------- state
 
+// Round7 freeze: every persisted number is parsed defensively. A missing,
+// corrupt or non-finite value (private mode, hand-edited storage) falls
+// back to 0 instead of poisoning timers/bests with NaN.
+function storedNumber(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return 0;
+    const v = Number(raw);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  } catch (e) { return 0; }
+}
+
 const state = {
   time: 0,
   timeOfDay: 0.35,
@@ -163,7 +175,7 @@ const state = {
   cpuMs: 0, cpuP95: 0,
   onboard: { step: 0, t: 0, done: false, moved: 0 },
   // round6: Encore / Daily Song replayability (lightweight, clean reset)
-  encore: 0, runStart: 0, runBest: 0, dailySong: '', songSeed: 0,
+  encore: 0, encoreTotal: 0, runStart: 0, runBest: 0, dailySong: '', songSeed: 0,
 };
 
 const player = {
@@ -209,7 +221,7 @@ const race = {
   gateIndex: 0,
   startAt: 0,
   elapsed: 0,
-  best: Number(localStorage.getItem('dawnwind-best') || 0),
+  best: storedNumber('dawnwind-best'),
 };
 
 const camera = {
@@ -234,9 +246,11 @@ const PERF_TIERS = [
 ];
 // Round4: tier persists across sessions; switching never touches volume/mute.
 try {
-  const savedTier = Number(localStorage.getItem('dawnwind-perf'));
-  if (savedTier >= 0 && savedTier < PERF_TIERS.length) state.perfTier = savedTier;
-} catch (e) { /* private mode: keep default */ }
+  const rawTier = localStorage.getItem('dawnwind-perf');
+  const savedTier = rawTier === null ? -1 : Number(rawTier);
+  if (Number.isInteger(savedTier) && savedTier >= 0
+      && savedTier < PERF_TIERS.length) state.perfTier = savedTier;
+} catch (e) { /* private mode: keep Balanced default */ }
 function spawnParticles(x, y, z, count, color, opts = {}) {
   count = Math.max(1, Math.round(count * PERF_TIERS[state.perfTier].particles));
   const speed = opts.speed ?? 3.2;
@@ -454,6 +468,7 @@ function awardCombo(points, label) {
 }
 
 function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
   const m = Math.floor(seconds / 60);
   const s = seconds - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
@@ -1012,7 +1027,7 @@ function finishRace() {
   let bestNote = '';
   if (!race.best || t < race.best) {
     race.best = t;
-    localStorage.setItem('dawnwind-best', String(t));
+    try { localStorage.setItem('dawnwind-best', String(t)); } catch (e) {}
     bestNote = ' New personal best!';
   }
   awardCombo(300, 'GRAND PRIX');
@@ -1062,42 +1077,125 @@ function closeEnding(restart) {
   $('endingOverlay').classList.remove('show');
   if (restart) startEncore();
 }
-// Round6 Encore: one-key replay with a fresh seeded song order, a run
-// timer (best persisted) and a rotating modifier. Clean reset of the
-// run only — settings, volume, perf tier and race/run bests survive.
+// Round6 Encore, Round7 freeze-hardened: one-key replay with a fresh
+// seeded song order, a run timer (best persisted) and a rotating
+// modifier. The reset is total for run state — collections, quest,
+// resonance/boost windows, dialogue, race, rover, player physics,
+// camera, overlays and one-shot object counters all return to spawn
+// defaults, so pressing N from any state (paused, mid-race, mid-dialogue,
+// boosted, airborne, in the rover) lands in the same clean run.
+// Settings, volume, perf tier and race/run bests survive by design.
 function startEncore() {
-  $('endingOverlay').classList.remove('show');
-  state.encore++;
-  try { localStorage.setItem('dawnwind-encore', String(state.encore)); } catch (e) {}
-  const { seed } = dailySeed();
+  state.encoreTotal++;
+  state.encore = state.encoreTotal;
+  try { localStorage.setItem('dawnwind-encore', String(state.encoreTotal)); } catch (e) {}
+  const { key, seed } = dailySeed();
+  state.dailySong = key;
   state.songSeed = (seed ^ Math.imul(state.encore, 2654435761)) >>> 0;
   MOON_ORDER = songOrderFor(state.songSeed);
+  // Run progress + counters.
   state.questIndex = 0;
   state.shardsTaken.clear();
   state.moonTaken.clear();
   state.nightTask = 0;
+  state.nightHintDay = 0;
+  state.shardChain = 0;
   state.resonance = 0;
   state.resonanceTimer = 0;
   state.wrongShardHits = 0;
+  state.boostWindow = 0;
   state.boostedCollects = 0;
+  state.ringExtensions = 0;
+  state.apexResonances = 0;
+  state.apexArmed = false;
+  state.activation = null;
+  state.activations = 0;
   state.padLaunches = 0;
   state.boostHits = 0;
   state.ringHits = 0;
   state.combo = 0;
   state.comboTimer = 0;
+  state.comboLabel = '';
   state.score = 0;
   state.endingShown = false;
-  state.onboard.done = true; // replay skips the guided first 90 s
+  state.onboard = { step: 0, t: 0, done: true, moved: 0 }; // skip guided first 90 s
+  state.moonPhase = 2; // Half Moon, same as a fresh Daily run
   state.day++;
   state.timeOfDay = 0.35;
+  presetIndex = 0;
+  skyBucket = -1;
   state.timeShift = null;
   state.runStart = state.time;
+  // Overlays / view: never start a run frozen or blind.
+  state.paused = false;
+  state.helpOpen = false;
+  state.mapOpen = false;
+  state.aerial = false;
+  state.hudHidden = false;
+  el.hud.classList.remove('hidden');
+  for (const id of ['endingOverlay', 'pauseOverlay', 'helpOverlay', 'mapOverlay']) {
+    $(id).classList.remove('show');
+  }
+  el.combo.classList.remove('show');
+  el.prompt.classList.remove('show');
+  // Race, dialogue, one-shot objects, transient world effects.
   race.active = false;
+  race.gateIndex = 0;
+  race.elapsed = 0;
+  race.startAt = 0;
   el.raceCard.classList.remove('show');
+  dialogue = null;
+  interactQueued = false;
+  keys.clear();
+  for (const k of Object.keys(wrongShardCool)) delete wrongShardCool[k];
+  objectState.windmill = 0;
+  objectState.lighthouse = 0;
+  objectState.balloon = 0;
+  objectState.crystal = 0;
+  windmillBoost = 0;
+  balloonDip = 0;
+  beamSweep = false;
+  honkCool = 0;
+  dialSpin = 0;
+  particles.length = 0;
+  // Player, rover and camera back to spawn defaults.
   player.pos = [SPAWN.x, groundHeight(SPAWN.x, SPAWN.z), SPAWN.z];
   player.velY = 0;
+  player.heading = Math.PI;
+  player.speed2d = 0;
+  player.grounded = true;
   player.gliding = false;
+  player.glideSpeed = 0;
+  player.runPhase = 0;
+  player.squash = 0;
+  player.coyote = 0;
+  player.jumpBuffer = 0;
+  player.airTime = 0;
+  player.stepAcc = 0;
+  player.impulseX = 0;
+  player.impulseZ = 0;
+  player.padAir = false;
   roverState.active = false;
+  roverState.pos = [15, groundHeight(15, 45), 45];
+  roverState.velY = 0;
+  roverState.heading = Math.PI;
+  roverState.speed = 0;
+  roverState.steer = 0;
+  roverState.wheelSpin = 0;
+  roverState.driftCharge = 0;
+  roverState.drifting = false;
+  roverState.slip = 0;
+  roverState.turboTimer = 0;
+  roverState.nitro = 1;
+  roverState.suspY = 0;
+  roverState.suspVel = 0;
+  roverState.grounded = true;
+  roverState.airTime = 0;
+  sound.setEngine(false, 0);
+  camera.yaw = 0.16;
+  camera.pitch = -0.14;
+  camera.dist = 13;
+  camera.shake = 0;
   const mod = encoreModifier();
   toast(`♪ Encore #${state.encore} — ${mod.name}: new song order, run timer on` +
     (state.runBest ? ` · best ${formatTime(state.runBest)}` : '') +
@@ -1705,7 +1803,7 @@ function updatePickupsAndQuests(dt) {
 // --- moon resonance: shards wake in a sequence; the attuned one sings ---
 let MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5]; // activation sequence (indices); Encore/Daily reshuffle it
 // Round6 replayability: deterministic seeded song order. Daily Song seeds
-// from the calendar date (same order for everyone that day, offline);
+// from the local calendar date (same order all day on this device, offline);
 // each Encore run seeds from date+run number. No network, no save bloat.
 function songOrderFor(seed) {
   const order = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -1738,10 +1836,9 @@ const MOON_PHASES = [
   state.dailySong = key;
   state.songSeed = seed;
   MOON_ORDER = songOrderFor(seed);
-  try {
-    state.encore = Math.max(0, Number(localStorage.getItem('dawnwind-encore') || 0));
-    state.runBest = Math.max(0, Number(localStorage.getItem('dawnwind-run-best') || 0));
-  } catch (e) { /* private mode */ }
+  state.encoreTotal = Math.floor(storedNumber('dawnwind-encore'));
+  state.encore = 0; // a fresh session always starts as the Daily Song run
+  state.runBest = storedNumber('dawnwind-run-best');
 }
 function attunedMoonIndex() {
   for (const i of MOON_ORDER) if (!state.moonTaken.has(i)) return i;
@@ -2815,7 +2912,7 @@ function updateHud(dt, env) {
         : 'Only the glowing shard collects · touching others is safe · boost into it to double resonance';
   }
   if (el.runPill) {
-    const showRun = state.encore > 0 || state.runStart > 0;
+    const showRun = state.encore > 0;
     el.runPill.style.display = showRun ? 'block' : 'none';
     if (showRun) el.runPill.textContent =
       `♪ Encore #${state.encore} ${encoreModifier().name} · ${formatTime(Math.max(0, state.time - state.runStart))}` +

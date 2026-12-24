@@ -6,8 +6,10 @@ export class SoundKit {
     this.ctx = null;
     this.enabled = true;
     this.volume = 0.8; // round3: adjustable master volume (0..1)
-    try { const v = Number(localStorage.getItem('dawnwind-volume'));
-      if (v > 0 && v <= 1) this.volume = v; } catch (e) { /* offline/private */ }
+    try { const raw = localStorage.getItem('dawnwind-volume');
+      const v = raw === null ? NaN : Number(raw);
+      if (Number.isFinite(v) && v >= 0 && v <= 1) this.volume = v;
+    } catch (e) { /* offline/private: keep default */ }
     this.master = null;
     this.engineOsc = null;
     this.engineGain = null;
