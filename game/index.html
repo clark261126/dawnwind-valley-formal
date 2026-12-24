@@ -31,14 +31,12 @@
   }
 
   #titleCard { position: absolute; top: 10px; left: 10px; max-width: 240px; background: rgba(255,251,240,0.5); }
-  #titleCard h1 { display: none; }
-  #titleCard h1 .wind { color: var(--accent); }
   #placeName { font-size: 13px; font-weight: 800; color: var(--teal); }
   #clockLine { font-size: 11px; opacity: 0.8; white-space: nowrap; }
 
   #compass {
-    position: absolute; top: 16px; left: 50%; transform: translateX(-50%);
-    width: 180px; height: 24px; overflow: hidden; padding: 0; top: 10px;
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    width: 180px; height: 24px; overflow: hidden; padding: 0;
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
     mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
   }
@@ -54,27 +52,13 @@
   #statsCard { position: absolute; top: 10px; right: 10px; display: flex; gap: 10px; align-items: center; background: rgba(255,251,240,0.55); }
   .statRow { font-size: 12.5px; font-weight: 800; white-space: nowrap; }
   .statRow .icon { display: inline-block; width: 15px; text-align: center; }
-  #modePill {
-    display: none; margin-top: 5px; padding: 3px 12px; border-radius: 999px;
-    background: var(--teal); color: #fff; font-size: 12.5px; font-weight: 800;
-    letter-spacing: 0.6px; text-transform: uppercase;
-  }
-  #modePill.driving { background: var(--accent); }
-  #modePill.gliding { background: #7a5fc0; }
 
   #questCard { position: absolute; left: 10px; bottom: 10px; max-width: 296px; background: rgba(255,251,240,0.62); }
-  #questLabel { display: none; font-size: 11px; font-weight: 800; letter-spacing: 1.6px; color: var(--accent); text-transform: uppercase; }
   #questText { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; line-height: 1.3; }
   #questDist { font-size: 11.5px; opacity: 0.8; }
-  #questPips { display: none; }
-  .pip { width: 26px; height: 7px; border-radius: 4px; background: rgba(23,48,60,0.18); }
-  .pip.done { background: var(--gold); }
-  .pip.now { background: var(--accent); }
 
   #minimapWrap { position: absolute; right: 10px; bottom: 10px; padding: 3px; background: rgba(255,251,240,0.45); }
-  #minimap { width: 94px; height: 94px; }
-  #minimap { display: block; border-radius: 9px; }
-  #minimapHint { display: none; }
+  #minimap { width: 94px; height: 94px; display: block; border-radius: 9px; }
 
   #comboPill {
     position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%) scale(0.9);
@@ -159,7 +143,6 @@
   body.night .card { background: rgba(16, 28, 46, 0.78); color: #e8eef8; border-color: rgba(180,205,240,0.22); }
   body.night #titleCard, body.night #statsCard, body.night #questCard, body.night #songCard, body.night #settingsCard, body.night #minimapWrap { background: rgba(13, 22, 44, 0.84); color: #eef3ff; }
   body.night #placeName { color: #7fd8d0; }
-  body.night .pip { background: rgba(232,238,248,0.25); }
   body.night #prompt { background: rgba(16,28,46,0.9); color: #e8eef8; }
   #endingStats { margin: 14px 0; font-size: 16px; line-height: 1.7; font-weight: 700; }
   .endingBtns { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
@@ -196,9 +179,6 @@
     background: var(--gold); color: #17303c; transform: scale(1.22);
     box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8);
   }
-  #songChainBar { display: none; height: 6px; border-radius: 3px; background: rgba(23,48,60,0.18); margin-top: 6px; overflow: hidden; }
-  #songChainFill { height: 100%; width: 0%; background: linear-gradient(90deg,#2e8c8c,#7fe3e0); border-radius: 3px; }
-  #songHint { display: none; font-size: 12px; font-weight: 700; opacity: 0.75; margin-top: 4px; }
   body.hud-idle #songCard { opacity: 0.55; }
   #songCard { transition: opacity 0.9s ease; }
   /* round3: settings (mute/volume/perf) + always-visible FPS pill */
@@ -206,19 +186,13 @@
     position: absolute; top: 44px; right: 10px; display: flex; align-items: center;
     padding: 2px; pointer-events: auto; background: rgba(255,251,240,0.45);
   }
-  #volSlider, #perfBtn { display: none; }
   #settingsCard button {
     font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 3px 10px;
     background: rgba(23,48,60,0.12); color: inherit; font-weight: 900;
   }
   body.night #settingsCard button { background: rgba(232,238,248,0.18); }
-  #volSlider { width: 84px; accent-color: var(--teal); cursor: pointer; }
-  #fpsPill {
-    display: none; position: absolute; left: 12px; top: 118px; padding: 4px 12px; font-size: 12.5px;
-    font-weight: 900; font-variant-numeric: tabular-nums; pointer-events: auto; cursor: pointer;
-  }
-  body.hud-idle #settingsCard, body.hud-idle #fpsPill { opacity: 0.35; }
-  #settingsCard, #fpsPill { transition: opacity 0.9s ease; }
+  body.hud-idle #settingsCard { opacity: 0.35; }
+  #settingsCard { transition: opacity 0.9s ease; }
   /* round5: resonance activation flash + song-card pulse + spawn pitch */
   #flash { position:absolute; inset:0; pointer-events:none; opacity:0;
     background:radial-gradient(ellipse at center, rgba(127,227,224,0.55) 0%, rgba(242,182,60,0.28) 42%, transparent 72%); }
@@ -260,7 +234,6 @@
 
 <div id="hud">
   <div id="titleCard" class="card">
-    <h1>DAWN<span class="wind">WIND</span> VALLEY</h1>
     <div id="placeName">Dawnwind Village</div>
     <div id="clockLine">Morning · Day 1</div>
   </div>
@@ -276,19 +249,15 @@
     <div class="statRow"><span class="icon">◆</span><span id="scoreVal">0</span></div>
     <div class="statRow" id="styleRow" style="display:none"><span class="icon">★</span>Style <span id="styleRank">D</span></div>
     <div class="statRow" id="moonRow" style="display:none"><span class="icon">☾</span><span id="moonCount">0 / 8</span></div>
-    <div><span id="modePill">On Foot</span></div>
   </div>
 
   <div id="questCard" class="card">
-    <div id="questLabel">First 90 seconds</div>
     <div id="questText">Speak with Elder Rowan beneath the great oak.</div>
     <div id="questDist"></div>
-    <div id="questPips"></div>
   </div>
 
   <div id="minimapWrap" class="card">
     <canvas id="minimap" width="156" height="156"></canvas>
-    <div id="minimapHint">M — full map</div>
   </div>
 
   <div id="comboPill">COMBO ×2</div>
@@ -296,16 +265,11 @@
   <div id="songCard" class="card">
     <div id="songTitle">♪ Moonshard song</div>
     <div id="songPips"></div>
-    <div id="songChainBar"><div id="songChainFill"></div></div>
-    <div id="songHint">Follow the light pillar — only the glowing shard collects</div>
   </div>
 
   <div id="settingsCard" class="card">
     <button id="muteBtn" title="Mute / unmute (V)">🔊</button>
-    <input id="volSlider" type="range" min="0" max="100" value="80" title="Volume ( [ ] )">
-    <button id="perfBtn" title="Performance tier (O)">⚙ Balanced</button>
   </div>
-  <div id="fpsPill" class="card" title="FPS · click to change performance tier (O)">60 FPS</div>
 
   <div id="raceCard" class="card">
     <div id="raceTime">0:00.0</div>

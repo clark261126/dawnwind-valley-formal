@@ -767,6 +767,3 @@ export class Renderer {
   }
 }
 
-export function clamp01(v) {
-  return clamp(v, 0, 1);
-}

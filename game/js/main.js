@@ -405,10 +405,8 @@ const el = {
   moon: $('moonCount'),
   landmarks: $('landmarkCount'),
   score: $('scoreVal'),
-  mode: $('modePill'),
   questText: $('questText'),
   questDist: $('questDist'),
-  questPips: $('questPips'),
   toast: $('toast'),
   prompt: $('prompt'),
   combo: $('comboPill'),
@@ -424,14 +422,8 @@ const el = {
   songCard: $('songCard'),
   songTitle: $('songTitle'),
   songPips: $('songPips'),
-  songChainFill: $('songChainFill'),
-  songHint: $('songHint'),
   muteBtn: $('muteBtn'),
-  volSlider: $('volSlider'),
-  perfBtn: $('perfBtn'),
-  fpsPill: $('fpsPill'),
   flash: $('flash'),
-  questLabel: $('questLabel'),
   diag: $('diagCard'),
   runPill: $('runPill'),
   styleRank: $('styleRank'),
@@ -450,7 +442,6 @@ const el = {
     }
   }
   el.compassStrip.innerHTML = html;
-  el.questPips.innerHTML = LANDMARKS.map(() => '<div class="pip"></div>').join('');
   el.songPips.innerHTML = Array.from({ length: 8 }, (_, i) =>
     `<div class="songPip">${i + 1}</div>`).join('');
 }
@@ -882,8 +873,6 @@ const spaceHeld = () => keys.has('Space');
 // ------------------------------------------------- round3 settings / perf
 function syncSettingsUi() {
   el.muteBtn.textContent = sound.enabled && sound.volume > 0 ? '🔊' : '🔇';
-  el.volSlider.value = String(Math.round(sound.volume * 100));
-  el.perfBtn.textContent = `⚙ ${PERF_TIERS[state.perfTier].name}`;
 }
 function applyPerfTier() {
   renderer.pixelRatioCap = PERF_TIERS[state.perfTier].dpr;
@@ -967,7 +956,6 @@ function tierTable() {
 }
 function perfReport() {
   const st = renderer.stats();
-  const cpuHeadroom = +(16.7 - state.cpuP95).toFixed(2);
   const workloadPass = st.drawCalls < 220 && st.triangles < 400000;
   // Steady-state CPU cost is the median; p95 under software GL includes
   // rasteriser backpressure in draw submission, so it is reported, not
@@ -981,32 +969,7 @@ function perfReport() {
     tier: PERF_TIERS[state.perfTier].name,
     suggested: state.perfSuggested >= 0 ? PERF_TIERS[state.perfSuggested].name : null,
     tiers: tierTable(),
-    // Round6 acceptance, honestly layered: measured / arithmetic / not claimed.
-    acceptance: {
-      measured: { cpuMedianMs: +state.cpuMs.toFixed(2), cpuP95Ms: +state.cpuP95.toFixed(2),
-        drawCalls: st.drawCalls, trianglesPerFrame: st.triangles,
-        trianglesPerSecAt60: Math.round(st.triangles * 60),
-        frameMedianMs: +state.frameMs.toFixed(1), frameP95Ms: +state.frameP95.toFixed(1),
-        fpsMedian: Math.round(state.fpsMedian), calibrated: state.perfCalibrated },
-      budget: { frameBudgetMs: 16.7, cpuP95HeadroomMs: cpuHeadroom,
-        cpuP95PctOfBudget: +(state.cpuP95 / 16.7 * 100).toFixed(1),
-        drawCallBudget: 220, triangleBudget: 400000 },
-      rendering: { softwareGL: renderer.isSoftware, gpu: renderer.gpuName,
-        fpsIsRealHardware: !renderer.isSoftware,
-        note: renderer.isSoftware
-          ? 'FPS/frame time here are CPU software rasterisation (SwiftShader/llvmpipe), NOT a laptop GPU measurement.'
-          : 'FPS/frame time measured on this device GPU.' },
-      autoTier: { suggested: state.perfSuggested >= 0 ? PERF_TIERS[state.perfSuggested].name : null,
-        appliedAutomatically: false, switchKey: 'O',
-        note: 'Suggestion only; player switches, settings/save untouched, tier persisted.' },
-      verdict: workloadPass && cpuPass
-        ? 'PASS (workload+CPU median): light draw/triangle load and steady CPU cost well inside the 16.7 ms budget (p95 reported separately; under software GL it includes rasteriser backpressure). Ordinary-laptop 60 FPS at Balanced is the arithmetic expectation, not a fabricated device measurement.'
-        : 'CHECK: see measured CPU p95 / draw calls / triangles against the budget fields.',
-      notClaimed: 'Not claimed: any real-laptop FPS derived from software rendering.',
-    },
-    budgetNote: '60 FPS budget = 16.7 ms/frame. CPU median is measured; ' +
-      'raster cost scales with canvas Mpx in the tier table. Software-GL FPS ' +
-      'is CPU rasterisation and understates any real laptop GPU.' };
+    verdict: workloadPass && cpuPass ? 'PASS (workload+CPU median)' : 'CHECK' };
 }
 function workloadVerdict() {
   const st = renderer.stats();
@@ -1022,17 +985,6 @@ el.muteBtn.addEventListener('click', () => {
   syncSettingsUi();
   toast(on ? 'Sound on' : 'Muted');
 });
-el.volSlider.addEventListener('input', () => {
-  sound.unlock();
-  sound.setVolume(Number(el.volSlider.value) / 100);
-  el.muteBtn.textContent = sound.enabled && sound.volume > 0 ? '🔊' : '🔇';
-});
-el.volSlider.addEventListener('change', () => {
-  toast(`Volume ${Math.round(sound.volume * 100)}%`);
-  sound.uiClick();
-});
-el.perfBtn.addEventListener('click', cyclePerfTier);
-el.fpsPill.addEventListener('click', cyclePerfTier);
 applyPerfTier();
 
 // ------------------------------------------------------------------- gameplay
@@ -3198,25 +3150,17 @@ function updateHud(dt, env) {
   el.landmarks.textContent = `${landmarksDone} / 5`;
   el.score.textContent = String(state.score);
 
-  const mode = roverState.active ? 'Driving' : player.gliding ? 'Gliding' : 'On Foot';
-  el.mode.textContent = mode;
-  el.mode.className = roverState.active ? 'driving' : player.gliding ? 'gliding' : '';
-  el.mode.id = 'modePill';
-
   const obT = onboardTarget();
   const step = LANDMARKS[state.questIndex];
   if (obT) {
-    el.questLabel.textContent = `First 90 seconds · ${Math.max(0, Math.ceil(90 - state.onboard.t))} s`;
     el.questText.textContent = `${obT.label} ${obT.text}`;
     const d = Math.round(dist2d(focus[0], focus[2], obT.x, obT.z));
     el.questDist.textContent = `${d} m ${dirArrow(obT.x, obT.z)} · follow the gold marker`;
   } else if (step) {
-    el.questLabel.textContent = 'Quest';
     el.questText.textContent = step.quest;
     const d = Math.round(dist2d(focus[0], focus[2], step.x, step.z));
     el.questDist.textContent = `${step.place} · ${d} m`;
   } else {
-    el.questLabel.textContent = 'Quest';
     const left = [];
     if (state.shardsTaken.size < 12) left.push(`★ ${state.shardsTaken.size}/12 shards`);
     if (state.moonTaken.size < 8) left.push(`☾ ${state.moonTaken.size}/8 moonshards (night)`);
@@ -3225,9 +3169,6 @@ function updateHud(dt, env) {
       : 'Free roam, champion. Chase gates and beat your best!';
     el.questDist.textContent = race.best ? `Grand Prix best ${formatTime(race.best)}` : 'G — Grand Prix time trial';
   }
-  [...el.questPips.children].forEach((pip, i) => {
-    pip.className = 'pip' + (i < state.questIndex ? ' done' : i === state.questIndex ? ' now' : '');
-  });
 
   // Compass strip slides with the camera bearing.
   const fwd = forwardFromYawPitch(camera.yaw, 0);
@@ -3269,20 +3210,6 @@ function updateHud(dt, env) {
       pip.className = 'songPip' + (state.moonTaken.has(shardI) ? ' done'
         : shardI === attuned ? ' now' : '');
     });
-    const window = MOON_PHASES[state.moonPhase].window;
-    el.songChainFill.style.width =
-      `${Math.round(clamp(state.resonanceTimer / window, 0, 1) * 100)}%`;
-    const route = state.routeToy;
-    el.songHint.textContent = route
-      ? `${state.boostWindow > 0 ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s · ` : ''}` +
-        `Route: ${route.icon} ${route.name} ${Math.round(dist2d(focus[0], focus[2], route.x, route.z))} m ` +
-        `${dirArrow(route.x, route.z)} then #${moonOrderPos(attuned)} ` +
-        `(${Math.round(dist2d(route.x, route.z, ns.x, ns.z))} m on) · use it: +6 s bonus`
-      : state.boostWindow > 0
-        ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s — collect now, resonance doubles!`
-        : state.resonance > 0
-          ? 'Chain alive — reach the glowing shard before the bar empties! Toys extend it: ring +12 s, apex +8 s'
-          : 'Only the glowing shard collects · touching others is safe · boost into it to double resonance';
   }
   if (el.runPill) {
     const showRun = state.encore > 0;
@@ -3291,8 +3218,6 @@ function updateHud(dt, env) {
       `♪ Encore #${state.encore} ${encoreModifier().name} · ${formatTime(Math.max(0, state.time - state.runStart))}` +
       (state.runBest ? ` · best ${formatTime(state.runBest)}` : '');
   }
-  el.fpsPill.textContent =
-    `${fpsLabel()} · ${PERF_TIERS[state.perfTier].name}`;
 
   if ((state.frameCount = (state.frameCount || 0) + 1)
       % PERF_TIERS[state.perfTier].mapEvery === 0 || state.mapOpen) {
