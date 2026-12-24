@@ -204,6 +204,16 @@ export class SoundKit {
     [1, 1.5, 2, 3].forEach((m, i) => this.tone(base * m, 0.7, 'sine', 0.13 - i * 0.02, null, i * 0.07));
     this.noiseBurst(0.25, 0.05, 4200);
   }
+  resonanceBurst(step, boosted = false) {
+    // Round5 activation moment: sub thump + rising chord + air sweep,
+    // brighter and wider when the collect was boosted.
+    const base = 523.25 * Math.pow(1.122, Math.min(step, 7));
+    this.tone(98, 0.55, 'sine', 0.22, 49);
+    [1, 1.5, 2, 3, 4].forEach((m, i) =>
+      this.tone(base * m, 1.1, 'sine', (boosted ? 0.16 : 0.12) - i * 0.018, null, i * 0.055));
+    this.noiseBurst(0.5, boosted ? 0.1 : 0.07, 5200);
+    if (boosted) this.tone(base * 6, 0.8, 'triangle', 0.07, null, 0.28);
+  }
   moonProximity(level) { // soft ping as you near an attuned shard
     this.tone(880 + level * 440, 0.18, 'sine', 0.03 + level * 0.05);
   }

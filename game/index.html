@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text y=%2213%22 font-size=%2213%22>★</text></svg>">
-<title>Dawnwind Valley — a tiny open world</title>
+<title>Dawnwind Valley — bounce, glide, drift, wake the moonshard song</title>
+<meta name="description" content="A hand-written WebGL open world: bounce mushrooms, glide rings, a drift rover, and a night song of 8 moonshards that toys can double and stretch. Zero network, runs offline.">
 <style>
   :root {
     --ink: #17303c;
@@ -208,6 +209,13 @@
   }
   body.hud-idle #settingsCard, body.hud-idle #fpsPill { opacity: 0.35; }
   #settingsCard, #fpsPill { transition: opacity 0.9s ease; }
+  /* round5: resonance activation flash + song-card pulse + spawn pitch */
+  #flash { position:absolute; inset:0; pointer-events:none; opacity:0;
+    background:radial-gradient(ellipse at center, rgba(127,227,224,0.55) 0%, rgba(242,182,60,0.28) 42%, transparent 72%); }
+  #songCard.pulse { animation:songPulse .65s ease-out; }
+  @keyframes songPulse { 0%{transform:translateX(-50%) scale(1.14); box-shadow:0 0 0 6px rgba(127,227,224,.55),0 0 34px rgba(127,227,224,.9);} 100%{transform:translateX(-50%) scale(1);} }
+  #pitchLine { font-size:11.5px; white-space:nowrap; font-weight:800; color:var(--accent); margin-top:2px; }
+  body.night #pitchLine { color:#f2b63c; }
   #vignette {
     position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%);
@@ -217,10 +225,12 @@
 <body>
 <canvas id="scene"></canvas>
 <div id="vignette"></div>
+<div id="flash"></div>
 
 <div id="hud">
   <div id="titleCard" class="card">
     <h1>DAWN<span class="wind">WIND</span> VALLEY</h1>
+    <div id="pitchLine">🍄 bounce · glide · drift · ♪ moonshard song</div>
     <div id="placeName">Dawnwind Village</div>
     <div id="clockLine">Morning · Day 1</div>
   </div>
@@ -239,7 +249,7 @@
   </div>
 
   <div id="questCard" class="card">
-    <div id="questLabel">Quest</div>
+    <div id="questLabel">First 90 seconds</div>
     <div id="questText">Speak with Elder Rowan beneath the great oak.</div>
     <div id="questDist"></div>
     <div id="questPips"></div>
