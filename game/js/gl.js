@@ -23,7 +23,7 @@ vec3 gradeColor(vec3 col, float nightAmt) {
   col = mix(col, sc, 0.12);
   // Subtle saturation lift
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(luma), col, mix(1.15, 1.06, nightAmt));
+  col = mix(vec3(luma), col, mix(1.15, 1.12, nightAmt));
   // Subtle warm-highlight / cool-shadow split tone
   vec3 warmHi = vec3(0.016, 0.006, -0.012) * luma * (1.0 - nightAmt * 0.85);
   vec3 coolLo = vec3(-0.008, 0.001, 0.014) * (1.0 - luma);
@@ -118,7 +118,7 @@ void main() {
 
     // Cool silver moonlight key at night so landforms retain sculpted facets
     float moonDiff = max(dot(n, uMoonDir), 0.0) * uNight;
-    vec3 moonLight = vec3(0.18, 0.24, 0.36) * moonDiff;
+    vec3 moonLight = vec3(0.30, 0.38, 0.55) * moonDiff;
 
     // Subtle rim light + soft sunlit specular (enhanced on flat blue water)
     vec3 vToCam = -viewDir;
@@ -133,22 +133,22 @@ void main() {
     float nh4 = nh2 * nh2;
     float nh16 = nh4 * nh4 * nh4 * nh4;
     float isWater = step(0.985, n.y) * step(vColor.r * 1.18, vColor.b) * step(vWorld.y, 2.5);
-    float spec = (nh16 * 0.10 + isWater * (nh16 * nh16 * 0.55)) * sunVis;
+    float spec = (nh16 * 0.10 + isWater * (nh16 * nh16 * 0.80)) * sunVis;
 
     vec3 lit = vColor.rgb * (ambient + warmSun * sunKey + moonLight);
     lit += (warmSun * 0.85 + skyAmb * 0.3) * rim;
     lit += warmSun * spec;
-    lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.5, 0.45), isWater * fres3 * 0.38);
+    lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.5, 0.45), isWater * fres3 * 0.50);
 
     // Emissive channel (windows, lanterns, crystals, beacons, shards)
-    lit += vColor.rgb * vColor.a * (0.38 + 1.25 * uNight);
+    lit += vColor.rgb * vColor.a * (0.22 + 1.65 * uNight);
     col = lit;
   }
 
   // Distance fog with valley-height weighting + directional horizon sun-scattering
   float d = viewDist * uFogDensity;
   float hAtten = mix(1.06, 0.68, clamp((vWorld.y - 4.0) * 0.015, 0.0, 1.0));
-  float farBoost = smoothstep(120.0, 330.0, viewDist) * 0.95;
+  float farBoost = smoothstep(150.0, 340.0, viewDist) * 0.55;
   float fogAmt = 1.0 - exp(-d * d * (1.35 * hAtten + farBoost));
   fogAmt *= 1.0 - clamp(vColor.a * 0.25, 0.0, 0.42);
   float celestial = step(0.5, uUnlit) * step(0.8, vColor.a) * step(300.0, viewDist);

@@ -329,16 +329,16 @@ for (let i = 0; i < 420; i++) {
 
 // Keyframes: [time, skyTop, horizon/fog, sun, skyAmbient, groundAmbient, sunI]
 const ENV_KEYS = [
-  [0.00, hex(0x14224a), hex(0x2e4060), hex(0x8fa8cc), hex(0x46587a), hex(0x2a3a40), 0.16],
+  [0.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
-  [0.30, hex(0x5f9fd8), hex(0xf2cf9e), hex(0xffd9a0), hex(0x7d94b8), hex(0x4a5a48), 0.85],
-  [0.38, hex(0x4a9fe0), hex(0xcfe4ee), hex(0xfff0d0), hex(0x8fb0cc), hex(0x55684e), 1.0],
-  [0.55, hex(0x3f97dd), hex(0xd6ecf4), hex(0xfff6e0), hex(0x93b6d4), hex(0x5a7052), 1.05],
+  [0.30, hex(0x4a96d8), hex(0xf6d9a8), hex(0xffcf82), hex(0x86a8cc), hex(0x5a6a4c), 0.95],
+  [0.38, hex(0x3590dc), hex(0xdceef2), hex(0xffe3a8), hex(0x94badd), hex(0x607452), 1.08],
+  [0.55, hex(0x2f8ad8), hex(0xe2f0f0), hex(0xffedb8), hex(0x9abfe0), hex(0x647a54), 1.12],
   [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
-  [0.78, hex(0x5a6ab0), hex(0xf2995c), hex(0xff9a52), hex(0x6a7098), hex(0x46464a), 0.62],
+  [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62],
   [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
-  [0.94, hex(0x14224a), hex(0x2e4060), hex(0x8fa8cc), hex(0x46587a), hex(0x2a3a40), 0.16],
-  [1.00, hex(0x14224a), hex(0x2e4060), hex(0x8fa8cc), hex(0x46587a), hex(0x2a3a40), 0.16],
+  [0.94, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
+  [1.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
 ];
 
 function environmentAt(t) {
@@ -357,13 +357,13 @@ function environmentAt(t) {
   return {
     skyTop: mix(a[1], b[1]),
     fogColor: mix(a[2], b[2]),
-    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.58),
-    skyAmbient: scaleRgb(mix(a[4], b[4]), 0.62),
-    groundAmbient: scaleRgb(mix(a[5], b[5]), 0.62),
+    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.66),
+    skyAmbient: scaleRgb(mix(a[4], b[4]), lerp(0.64, 0.82, night)),
+    groundAmbient: scaleRgb(mix(a[5], b[5]), lerp(0.62, 0.78, night)),
     sunDir,
     elevation,
     night,
-    fogDensity: lerp(0.00205, 0.0027, night),
+    fogDensity: lerp(0.00165, 0.0021, night),
   };
 }
 
@@ -2277,9 +2277,9 @@ function updateMastery(dt, env) {
         focus[0] - Math.sin(state.wind.dir) * 9 + (rng() - 0.5) * 16,
         focus[1] + 0.8 + rng() * 4.5,
         focus[2] - Math.cos(state.wind.dir) * 9 + (rng() - 0.5) * 16,
-        1, hex(gusting ? 0xd8f4f6 : 0xeaf6f2),
+        1, hex(gusting ? 0xffe9b8 : 0xf2f8ee),
         { speed: 0.25, up: 0.15, life: gusting ? 0.95 : 1.5, gravity: 0,
-          size: gusting ? 0.58 : 0.46,
+          size: gusting ? 0.66 : 0.52,
           vx: Math.sin(state.wind.dir) * speed,
           vz: Math.cos(state.wind.dir) * speed });
     }
@@ -3113,10 +3113,10 @@ function render(env) {
     }
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw, Math.PI / 2 - 0.06, 0, [1, 1, -1]),
-      { alpha: 0.16 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.24 * env.night, unlit: true, doubleSide: true });
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw + Math.PI, Math.PI / 2 - 0.06, 0, [1, 1, -1]),
-      { alpha: 0.16 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.24 * env.night, unlit: true, doubleSide: true });
   }
 
   drawRound2(env);

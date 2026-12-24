@@ -648,10 +648,10 @@ export function buildStaticWorld() {
   // Sea and lake surfaces (drawn in the same mesh; slight glow keeps the
   // water luminous at dusk).
   const sea = new MeshBuilder();
-  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x2e7fa8), 0.06);
+  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x2a93c4), 0.10);
   b.add(sea, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const lake = new MeshBuilder();
-  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x3fa8c8), 0.1);
+  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x49b8d4), 0.14);
   b.add(lake, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
   // --- village ---
@@ -980,7 +980,7 @@ export function cloudMesh(rng) {
   const puffs = 4 + Math.floor(rng() * 3);
   for (let i = 0; i < puffs; i++) {
     t.sphere((i - puffs / 2) * 2.6 + rng() * 1.4, rng() * 0.9, (rng() - 0.5) * 3,
-      2.2 + rng() * 1.8, 5, 8, PALETTE.white, 0.12, 0.55);
+      2.2 + rng() * 1.8, 5, 8, hex(0xf4f8ff), 0.18, 0.48);
   }
   return t;
 }
@@ -1031,6 +1031,6 @@ export function moonshardMesh() {
 export function beaconBeamMesh() {
   const t = new MeshBuilder();
   // Long translucent cone; the renderer draws it with alpha at night.
-  t.cone(0, 0, 0, 2.6, 46, 12, hex(0xffe9a8), 1.4);
+  t.cone(0, 0, 0, 2.6, 46, 12, hex(0xffe2a0), 1.7);
   return t;
 }
