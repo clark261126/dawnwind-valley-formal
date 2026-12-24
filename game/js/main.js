@@ -9,9 +9,9 @@ import {
   composeMatrix, forwardFromYawPitch, dist2d, TAU,
 } from './math.js';
 import {
-  PALETTE, LANDMARKS, THERMALS, GATES, SHARDS, MOON_SHARDS, LAKE, VILLAGE, SPAWN, WATER_Y,
+  PALETTE, LANDMARKS, THERMALS, GATES, SHARDS, MOONSHARDS, LAKE, VILLAGE, SPAWN, WATER_Y,
   groundHeight, buildStaticWorld, playerParts, elderMesh, roverParts,
-  balloonMesh, cloudMesh, shardMesh, moonShardMesh, mirrorCrystalMesh, gateMesh,
+  balloonMesh, cloudMesh, shardMesh, moonshardMesh, mirrorCrystalMesh, gateMesh,
   windmillBlades, discMesh, beaconBeamMesh,
 } from './world.js';
 import { SoundKit } from './audio.js';
@@ -34,14 +34,14 @@ const rover = roverParts();
 const roverBodyGl = rover.body.build(gl);
 const roverWheelGl = rover.wheel.build(gl);
 const shardGl = shardMesh().build(gl);
-const moonShardGl = moonShardMesh().build(gl);
+const moonshardGl = moonshardMesh().build(gl);
 const crystalGl = mirrorCrystalMesh().build(gl);
 const gateNextGl = gateMesh(PALETTE.gold, 0.95).build(gl);
 const gateIdleGl = gateMesh(hex(0x3fa8a0), 0.35).build(gl);
 const bladesGl = windmillBlades().build(gl);
 const beamGl = beaconBeamMesh().build(gl);
 const sunGl = discMesh(26, hex(0xffe9a8), 1.6).build(gl);
-const moonGl = discMesh(22, hex(0xe8eef8), 1.1).build(gl);
+const moonGl = discMesh(15, hex(0xe8eef8), 1.1).build(gl);
 const shadowGl = discMesh(1, hex(0x10222e), 0).build(gl);
 const markerGl = (() => {
   const t = new MeshBuilder();
@@ -50,10 +50,8 @@ const markerGl = (() => {
   return t.build(gl);
 })();
 
-// Balloon 1 phase/height tuned so a whole balloon sits in the upper
-// third of the spawn frame, clear of the compass, at load (t = 0).
 const balloons = [
-  { mesh: balloonMesh(hex(0xe0643a), PALETTE.cream).build(gl), cx: -60, cz: -70, r: 55, h: 56, speed: 0.021, phase: -0.78 },
+  { mesh: balloonMesh(hex(0xe0643a), PALETTE.cream).build(gl), cx: -60, cz: -70, r: 55, h: 44, speed: 0.021, phase: 0.55 },
   { mesh: balloonMesh(hex(0x3a8a8c), hex(0xf2c14e)).build(gl), cx: 55, cz: -20, r: 70, h: 74, speed: -0.016, phase: 2.4 },
   { mesh: balloonMesh(hex(0x9a5fc0), PALETTE.cream).build(gl), cx: 0, cz: 60, r: 85, h: 84, speed: 0.012, phase: 4.4 },
 ];
@@ -62,9 +60,9 @@ for (let i = 0; i < 11; i++) {
   clouds.push({
     mesh: cloudMesh(rng).build(gl),
     x: (rng() - 0.5) * 520,
-    y: 96 + rng() * 36,
+    y: 80 + rng() * 34,
     z: (rng() - 0.5) * 520,
-    scale: 1.6 + rng() * 2.2,
+    scale: 1.3 + rng() * 1.9,
     drift: 0.7 + rng() * 0.9,
   });
 }
@@ -129,15 +127,18 @@ const state = {
   questIndex: 0,
   shardsTaken: new Set(),
   moonTaken: new Set(),
-  nightAmt: 0,
-  ended: false,
-  endOpen: false,
-  completions: 0,
+  nightTask: 0, // 0 not offered, 1 collecting, 2 done
+  endingShown: false,
+  nightHintDay: 0,
   shardChain: 0,
   combo: 0,
   comboTimer: 0,
   comboLabel: '',
   toastTimer: 0,
+  moonPhase: 2, // round2: Half Moon to start
+  resonance: 0,
+  resonanceTimer: 0,
+  timeShift: null,
   fps: 60,
   frameMs: 16,
 };
@@ -185,13 +186,10 @@ const race = {
   best: Number(localStorage.getItem('dawnwind-best') || 0),
 };
 
-// Spawn framing: yaw ~north so lighthouse (NW), bay (N) and snow peak
-// (NE) share the first frame; gentler pitch lifts the horizon and cuts
-// the empty foreground slope; slightly longer distance for depth.
 const camera = {
-  yaw: 0.02,
+  yaw: 0.16,
   pitch: -0.14,
-  dist: 14,
+  dist: 13,
   fov: 1.02,
   shake: 0,
   pos: [0, 20, 80],
@@ -275,7 +273,7 @@ for (let i = 0; i < 420; i++) {
 
 // Keyframes: [time, skyTop, horizon/fog, sun, skyAmbient, groundAmbient, sunI]
 const ENV_KEYS = [
-  [0.00, hex(0x101c38), hex(0x27354f), hex(0x8fa8cc), hex(0x33415e), hex(0x1e2a33), 0.16],
+  [0.00, hex(0x14224a), hex(0x2e4060), hex(0x8fa8cc), hex(0x46587a), hex(0x2a3a40), 0.16],
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
   [0.30, hex(0x5f9fd8), hex(0xf2cf9e), hex(0xffd9a0), hex(0x7d94b8), hex(0x4a5a48), 0.85],
   [0.38, hex(0x4a9fe0), hex(0xcfe4ee), hex(0xfff0d0), hex(0x8fb0cc), hex(0x55684e), 1.0],
@@ -283,8 +281,8 @@ const ENV_KEYS = [
   [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
   [0.78, hex(0x5a6ab0), hex(0xf2995c), hex(0xff9a52), hex(0x6a7098), hex(0x46464a), 0.62],
   [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
-  [0.94, hex(0x101c38), hex(0x27354f), hex(0x8fa8cc), hex(0x33415e), hex(0x1e2a33), 0.16],
-  [1.00, hex(0x101c38), hex(0x27354f), hex(0x8fa8cc), hex(0x33415e), hex(0x1e2a33), 0.16],
+  [0.94, hex(0x14224a), hex(0x2e4060), hex(0x8fa8cc), hex(0x46587a), hex(0x2a3a40), 0.16],
+  [1.00, hex(0x14224a), hex(0x2e4060), hex(0x8fa8cc), hex(0x46587a), hex(0x2a3a40), 0.16],
 ];
 
 function environmentAt(t) {
@@ -303,15 +301,13 @@ function environmentAt(t) {
   return {
     skyTop: mix(a[1], b[1]),
     fogColor: mix(a[2], b[2]),
-    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.64),
-    skyAmbient: scaleRgb(mix(a[4], b[4]), 0.55),
-    groundAmbient: scaleRgb(mix(a[5], b[5]), 0.55),
+    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.58),
+    skyAmbient: scaleRgb(mix(a[4], b[4]), 0.62),
+    groundAmbient: scaleRgb(mix(a[5], b[5]), 0.62),
     sunDir,
     elevation,
     night,
-    // Stronger aerial perspective: distant layers pale toward the
-    // horizon colour instead of competing with the foreground.
-    fogDensity: lerp(0.00205, 0.0029, night),
+    fogDensity: lerp(0.00205, 0.0027, night),
   };
 }
 
@@ -349,6 +345,7 @@ const el = {
   place: $('placeName'),
   clock: $('clockLine'),
   shards: $('shardCount'),
+  moonRow: $('moonRow'),
   moon: $('moonCount'),
   landmarks: $('landmarkCount'),
   score: $('scoreVal'),
@@ -371,8 +368,6 @@ const el = {
   debug: $('debugCard'),
   minimap: $('minimap'),
   bigmap: $('bigmap'),
-  endOverlay: $('endOverlay'),
-  endStats: $('endStats'),
 };
 
 {
@@ -387,73 +382,8 @@ const el = {
   el.questPips.innerHTML = LANDMARKS.map(() => '<div class="pip"></div>').join('');
 }
 
-// ------------------------------------------------------------- endgame
-
-function valleyComplete() {
-  return state.questIndex >= LANDMARKS.length
-    && state.shardsTaken.size >= SHARDS.length
-    && state.moonTaken.size >= MOON_SHARDS.length;
-}
-
-function remainingSummary() {
-  const parts = [];
-  if (state.questIndex < LANDMARKS.length) parts.push('the quest chain');
-  const shardsLeft = SHARDS.length - state.shardsTaken.size;
-  if (shardsLeft > 0) parts.push(`${shardsLeft} star shard${shardsLeft === 1 ? '' : 's'}`);
-  const moonLeft = MOON_SHARDS.length - state.moonTaken.size;
-  if (moonLeft > 0) parts.push(`${moonLeft} moon shard${moonLeft === 1 ? '' : 's'} (night)`);
-  return parts.join(' · ');
-}
-
-function checkEndgame() {
-  if (state.ended || !valleyComplete()) return;
-  state.ended = true;
-  state.completions++;
-  state.score += 1500;
-  sound.raceFinish();
-  const focus = focusPos();
-  for (let i = 0; i < 5; i++) {
-    spawnParticles(
-      focus[0] + (rng() - 0.5) * 14, focus[1] + 5 + rng() * 4,
-      focus[2] + (rng() - 0.5) * 14,
-      42, [PALETTE.gold, hex(0x8fd4e8), hex(0xf26d9d)][i % 3],
-      { speed: 4.2, up: 3.4, life: 1.5, size: 0.7 },
-    );
-  }
-  el.endStats.innerHTML =
-    `◆ ${state.score} pts · Day ${state.day}` +
-    (race.best ? `<br>Grand Prix best ${formatTime(race.best)}` : '') +
-    (state.completions > 1 ? `<br>Valley completed ×${state.completions}` : '');
-  state.endOpen = true;
-  el.endOverlay.classList.add('show');
-}
-
-function closeEndgame() {
-  state.endOpen = false;
-  el.endOverlay.classList.remove('show');
-}
-
-function newGamePlus() {
-  closeEndgame();
-  state.questIndex = 0;
-  state.shardsTaken.clear();
-  state.moonTaken.clear();
-  state.ended = false;
-  toast('New Game+ — the valley wind rises again. Elder Rowan is waiting.', 5);
-  sound.questDone();
-}
-
-$('endContinue').addEventListener('click', () => {
-  closeEndgame();
-  toast('Free roam, champion. The Grand Prix gates still call (G).', 4);
-});
-$('endRace').addEventListener('click', () => {
-  closeEndgame();
-  if (!race.active) toggleRace();
-});
-$('endNewGame').addEventListener('click', newGamePlus);
-
 function toast(message, seconds = 3.6) {
+  wakeHud();
   el.toast.textContent = message;
   el.toast.classList.add('show');
   state.toastTimer = seconds;
@@ -488,7 +418,7 @@ const REGIONS = [
   { name: 'Lighthouse Point', x: -98, z: -96, r: 34 },
   { name: 'The Bay', x: -30, z: -140, r: 60 },
   { name: 'Snowpeak', x: 118, z: -118, r: 55 },
-  { name: 'Moonfall Terrace', x: -128, z: -52, r: 30 },
+  { name: 'Emberfall Terrace', x: 104, z: 66, r: 30 },
 ];
 
 function placeNameAt(x, z) {
@@ -548,14 +478,14 @@ function drawMap(canvasEl, base, labelled) {
     ctx.arc(px, py, labelled ? 3.4 : 2.2, 0, TAU);
     ctx.fill();
   });
-  // moon shards only show on the map after dark
-  if (state.nightAmt > 0.4) {
-    ctx.fillStyle = '#bfe8ff';
-    MOON_SHARDS.forEach((s, i) => {
+  // moonshards only show on the map after dark
+  if (environmentAt(state.timeOfDay).night > 0.5) {
+    ctx.fillStyle = '#7fe3e0';
+    MOONSHARDS.forEach((s, i) => {
       if (state.moonTaken.has(i)) return;
       const [px, py] = toPx(s.x, s.z);
       ctx.beginPath();
-      ctx.arc(px, py, labelled ? 3.2 : 2.1, 0, TAU);
+      ctx.arc(px, py, labelled ? 3.6 : 2.4, 0, TAU);
       ctx.fill();
     });
   }
@@ -642,6 +572,22 @@ window.addEventListener('keydown', (e) => {
     case 'KeyE':
       interactQueued = true;
       break;
+    case 'Digit1':
+      dialogueChoice(1);
+      break;
+    case 'Digit2':
+      dialogueChoice(2);
+      break;
+    case 'KeyF':
+      if (honkCool <= 0) {
+        honkCool = 0.8;
+        sound.honk();
+        const fp = focusPos();
+        spawnParticles(fp[0], fp[1] + 2.4, fp[2], 12, hex(0xffffff),
+          { speed: 2.6, up: 3.2, life: 0.8, gravity: -1, size: 0.5 });
+        toast(roverState.active ? 'Beep beep! Birds scatter from the grass.' : 'You whistle a tune. A villager hums along.', 2.6);
+      }
+      break;
     case 'KeyR':
       toggleRover();
       break;
@@ -685,8 +631,8 @@ window.addEventListener('keydown', (e) => {
       break;
     }
     case 'Escape':
-      if (state.endOpen) {
-        closeEndgame();
+      if ($('endingOverlay').classList.contains('show')) {
+        closeEnding(false);
       } else if (state.helpOpen || state.mapOpen) {
         state.helpOpen = false;
         state.mapOpen = false;
@@ -822,6 +768,54 @@ function finishRace() {
   toast(`${medal} — ${formatTime(t)}.${bestNote}`, 5);
 }
 
+// ---------------------------------------------------------- endgame closure
+
+function allCollectionsDone() {
+  return state.questIndex >= LANDMARKS.length
+    && state.shardsTaken.size >= SHARDS.length
+    && state.moonTaken.size >= MOONSHARDS.length;
+}
+
+function maybeShowEnding() {
+  if (state.endingShown || !allCollectionsDone()) return;
+  state.endingShown = true;
+  state.score += 1000;
+  const focus = focusPos();
+  for (let i = 0; i < 5; i++) {
+    spawnParticles(focus[0] + (rng() - 0.5) * 16, focus[1] + 9 + rng() * 5,
+      focus[2] + (rng() - 0.5) * 16, 42,
+      [PALETTE.gold, PALETTE.crystal, hex(0xf26d9d)][i % 3],
+      { speed: 5, up: 1.5, life: 1.6, gravity: -3, size: 0.7 });
+  }
+  sound.endingChord();
+  $('endingStats').innerHTML =
+    `Score ${state.score} pts · Day ${state.day}<br>` +
+    `★ ${state.shardsTaken.size}/12 shards · ☾ ${state.moonTaken.size}/8 moonshards` +
+    (race.best ? `<br>Grand Prix best ${formatTime(race.best)}` : '');
+  $('endingOverlay').classList.add('show');
+}
+
+function closeEnding(restart) {
+  $('endingOverlay').classList.remove('show');
+  if (!restart) return;
+  // New journey: reset quests/collections, keep score and race best.
+  state.questIndex = 0;
+  state.shardsTaken.clear();
+  state.moonTaken.clear();
+  state.nightTask = 0;
+  state.resonance = 0;
+  state.resonanceTimer = 0;
+  state.endingShown = false;
+  state.day++;
+  state.timeOfDay = 0.35;
+  player.pos = [SPAWN.x, groundHeight(SPAWN.x, SPAWN.z), SPAWN.z];
+  roverState.active = false;
+  toast('A new journey begins. Elder Rowan waits under the great oak.', 5);
+}
+
+$('endingRoam').addEventListener('click', () => closeEnding(false));
+$('endingRestart').addEventListener('click', () => closeEnding(true));
+
 function completeQuestStep() {
   const step = LANDMARKS[state.questIndex];
   if (!step) return;
@@ -833,11 +827,10 @@ function completeQuestStep() {
   state.questIndex = Math.min(state.questIndex + 1, LANDMARKS.length);
   if (state.questIndex >= LANDMARKS.length) {
     state.score += 1000;
-    if (!valleyComplete()) {
-      toast(`Quest chain complete! Still to gather: ${remainingSummary()}.`, 6);
-    }
+    setTimeout(() => toast(
+      `Quest chain complete! +1000 · Still out there: ★ ${state.shardsTaken.size}/12 shards, ☾ ${state.moonTaken.size}/8 moonshards (night only).`, 6), 1200);
+    maybeShowEnding();
   }
-  checkEndgame();
 }
 
 function updatePlayer(dt) {
@@ -1113,33 +1106,62 @@ function updatePickupsAndQuests(dt) {
       const n = state.shardsTaken.size;
       if (n === 4) toast('4 shards! The rover nitro recharges faster now.');
       if (n === 8) { toast('8 shards! Your glider catches lighter air.'); }
-      if (n === 12) toast('★ All 12 star shards! The valley sparkles for you.', 5);
+      if (n === 12) { toast('★ All 12 star shards! The valley sparkles for you.', 5); maybeShowEnding(); }
       if (n === 4) roverState.nitro = 1;
-      checkEndgame();
     }
   });
 
-  // Moon shards wake only after dark; by day they sleep untouchable.
-  let sleepingMoonNear = false;
-  MOON_SHARDS.forEach((s, i) => {
-    if (state.moonTaken.has(i)) return;
-    const sy = groundHeight(s.x, s.z) + s.lift;
-    const d = Math.hypot(focus[0] - s.x, focusY - sy, focus[2] - s.z);
-    if (state.nightAmt > 0.55 && d < 2.8) {
-      state.moonTaken.add(i);
-      sound.shard(state.moonTaken.size + 2);
-      spawnParticles(s.x, sy, s.z, 36, hex(0xbfe8ff),
-        { speed: 2.6, up: 3.2, life: 1.1, size: 0.6 });
-      awardCombo(150, 'MOON SHARD');
-      const n = state.moonTaken.size;
-      if (n === 1) toast('☾ A moon shard! Seven more wake across the night valley.', 5);
-      if (n === 4) toast('☾ Half the moon gathered. The lighthouse beam guides you on.', 5);
-      if (n === MOON_SHARDS.length) toast('☾ All 8 moon shards! Night belongs to you.', 5);
-      checkEndgame();
-    } else if (state.nightAmt <= 0.55 && d < 5) {
-      sleepingMoonNear = true;
-    }
-  });
+  // Moonshards wake only after dark. Round2 resonance: they sing in a
+  // sequence — collect the attuned (big, pillared) shard to build a
+  // resonance chain before the song fades; out-of-order still counts but
+  // breaks the chain. Proximity makes the attuned shard ping faster.
+  const nightAmt = environmentAt(state.timeOfDay).night;
+  if (nightAmt > 0.55) {
+    const attuned = attunedMoonIndex();
+    MOONSHARDS.forEach((s, i) => {
+      if (state.moonTaken.has(i)) return;
+      const sy = groundHeight(s.x, s.z) + s.lift;
+      const d = Math.hypot(focus[0] - s.x, focusY - sy, focus[2] - s.z);
+      if (i === attuned && d < 20 && d >= 2.7) {
+        // proximity reaction: pitch + particle stream quicken as you close in
+        const level = clamp(1 - d / 20, 0, 1);
+        if (rng() < dt * (2 + level * 14)) {
+          sound.moonProximity(level);
+          spawnParticles(s.x, sy, s.z, 2, hex(0x9fe8e0),
+            { speed: 0.6, up: 1.6, life: 0.8, gravity: 0.4, size: 0.5 });
+        }
+      }
+      if (d < 2.7) {
+        state.moonTaken.add(i);
+        const inSequence = i === attuned;
+        if (inSequence) {
+          state.resonance = Math.min(state.resonance + 1, 8);
+          state.resonanceTimer = MOON_PHASES[state.moonPhase].window;
+          sound.resonance(state.resonance);
+        } else {
+          state.resonance = 0;
+          state.resonanceTimer = 0;
+          sound.shard(state.moonTaken.size + 3);
+        }
+        spawnParticles(s.x, sy, s.z, inSequence ? 58 : 36, hex(0x9fe8e0),
+          { speed: 3.4, up: 3.6, life: 1.25, size: 0.65 });
+        awardCombo(150 + (inSequence ? state.resonance * 40 : 0),
+          inSequence && state.resonance > 1 ? `RESONANCE ×${state.resonance}` : 'MOONSHARD');
+        const n = state.moonTaken.size;
+        if (n === 4) { sound.auroraHum(); toast('☾ Four moonshards sing together — aurora ribbons wake over the valley!', 6); }
+        else if (n === MOONSHARDS.length) {
+          state.score += 500;
+          sound.endingChord();
+          toast('☾ All 8 moonshards! +500 · Elder Rowan will want to hear of this — at night.', 6);
+          maybeShowEnding();
+        } else if (inSequence) {
+          toast(`☾ Resonance ${state.resonance} — the next shard sings louder. Follow the light pillar!`, 3.8);
+        } else {
+          toast(`☾ Moonshard ${n} / 8 — off-sequence; the song resets. Seek the pillared shard.`, 3.8);
+        }
+      }
+    });
+  }
 
   if (race.active) {
     race.elapsed = state.time - race.startAt;
@@ -1168,14 +1190,436 @@ function updatePickupsAndQuests(dt) {
       prompt = 'Hop out (<b>R</b>) to interact';
     }
   }
-  if (!prompt && sleepingMoonNear) {
-    prompt = '☾ A moon shard sleeps here — return after dark (<b>T</b>)';
+  // Elder Rowan's night task: offered/returned only after dark.
+  if (!prompt && nightAmt > 0.55 && !roverState.active
+      && dist2d(focus[0], focus[2], 2, 34) < 7.5) {
+    if (state.nightTask === 0) {
+      prompt = '<b>E</b> — Elder Rowan (night task)';
+      if (interactQueued) {
+        state.nightTask = 1;
+        toast('Rowan: "Eight moonshards wake at night. Follow the fireflies — and the lighthouse beam."', 6);
+        sound.questDone();
+      }
+    } else if (state.nightTask === 1 && state.moonTaken.size >= MOONSHARDS.length) {
+      prompt = '<b>E</b> — Return the moonshards';
+      if (interactQueued) {
+        state.nightTask = 2;
+        state.score += 750;
+        awardCombo(250, 'MOONLIT CHAMPION');
+        toast('Rowan: "Moonlit Champion! The valley glows because of you." +750', 6);
+        spawnParticles(2, groundHeight(2, 34) + 3, 34, 70, hex(0x9fe8e0),
+          { speed: 4.5, up: 4.5, life: 1.4, size: 0.65 });
+        maybeShowEnding();
+      }
+    } else if (state.nightTask === 1) {
+      prompt = `☾ Moonshards ${state.moonTaken.size} / 8 — keep hunting`;
+    }
+  }
+  // Round2 micro-interactions (only when quest/night prompts are idle).
+  if (!prompt && !roverState.active) {
+    if (dialogue) {
+      prompt = `<b>1</b> Ask for a hint &nbsp;·&nbsp; <b>2</b> Hear a story &nbsp;·&nbsp; walk away to leave`;
+      if (dist2d(focus[0], focus[2], dialogue.villager.pos[0], dialogue.villager.pos[2]) > 6) dialogue = null;
+    } else {
+      const near = (x, z, r) => dist2d(focus[0], focus[2], x, z) < r;
+      const villager = VILLAGERS.find((v) => near(v.pos[0], v.pos[2], 3.6));
+      const dial = DIALS.find((d) => near(d.x, d.z, 4.2));
+      if (villager) {
+        prompt = `<b>E</b> — Talk to ${villager.name}`;
+        if (interactQueued) talkTo(villager);
+      } else if (dial) {
+        const ph = MOON_PHASES[state.moonPhase];
+        prompt = `<b>E</b> — Turn the ${dial.name} (${ph.icon} ${ph.name})`;
+        if (interactQueued) turnMoondial(dial);
+      } else if (near(-40, 12, 7)) {
+        prompt = '<b>E</b> — Spin the windmill sails';
+        if (interactQueued) pokeObject('windmill');
+      } else if (near(-98, -96, 8)) {
+        prompt = '<b>E</b> — Sound the lighthouse foghorn';
+        if (interactQueued) pokeObject('lighthouse');
+      } else if (near(16, 58, 5)) {
+        prompt = '<b>E</b> — Ring the balloon mooring bell';
+        if (interactQueued) pokeObject('balloon');
+      } else if (near(LAKE.x, LAKE.z, 7)) {
+        prompt = '<b>E</b> — Ring the Mirror Crystal';
+        if (interactQueued) pokeObject('crystal');
+      }
+    }
   }
   interactQueued = false;
   el.prompt.innerHTML = prompt;
   el.prompt.classList.toggle('show', Boolean(prompt));
   void dt;
 }
+
+
+// ============================================================ round2 systems
+// Moon resonance + Moondial time control, living-world micro-interactions,
+// contextual HUD. All procedural, zero network, scatter totals unchanged.
+
+// --- moon resonance: shards wake in a sequence; the attuned one sings ---
+const MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5]; // activation sequence (indices)
+const MOON_PHASES = [
+  { name: 'New Moon', icon: '●', glow: 0.75, window: 18 },
+  { name: 'Crescent Moon', icon: '☾', glow: 1.0, window: 25 },
+  { name: 'Half Moon', icon: '◐', glow: 1.2, window: 32 },
+  { name: 'Full Moon', icon: '○', glow: 1.5, window: 45 },
+];
+function attunedMoonIndex() {
+  for (const i of MOON_ORDER) if (!state.moonTaken.has(i)) return i;
+  return -1;
+}
+
+// --- Moondials: turn time by hand at landmarks; moon phase advances ---
+const DIAL_STOPS = [
+  { t: 0.33, label: 'Dawn' }, { t: 0.55, label: 'Noon' },
+  { t: 0.78, label: 'Dusk' }, { t: 0.96, label: 'Night' },
+];
+const DIALS = [
+  { x: 0, z: 44, name: 'Village Moondial' },
+  { x: 74, z: -50, name: 'Starspire Moondial' },
+];
+let dialSpin = 0;
+function turnMoondial(dial) {
+  const cur = state.timeOfDay;
+  let next = DIAL_STOPS.find((s) => s.t > cur + 0.02) || DIAL_STOPS[0];
+  const wrapped = next.t <= cur;
+  if (wrapped) { // a full turn of the day advances the moon phase
+    state.moonPhase = (state.moonPhase + 1) % MOON_PHASES.length;
+    state.day++;
+  }
+  state.timeShift = { from: cur, to: next.t + (wrapped ? 1 : 0), t: 0, dur: 2.6, label: next.label };
+  dialSpin = 1;
+  sound.dialTurn();
+  const gy = groundHeight(dial.x, dial.z);
+  spawnParticles(dial.x, gy + 2.2, dial.z, 46, hex(0xc8b8ff),
+    { speed: 2.6, up: 3.4, life: 1.3, gravity: -1.2, size: 0.6 });
+  spawnParticles(dial.x, gy + 1, dial.z, 30, PALETTE.gold,
+    { speed: 4.2, up: 1.2, life: 0.9, gravity: -0.5, size: 0.5 });
+  const ph = MOON_PHASES[state.moonPhase];
+  toast(`☾ ${dial.name} turns — time flows to ${next.label}. ${ph.icon} ${ph.name}` +
+    (ph.name === 'Full Moon' ? ': moonshards sing louder, resonance lasts longer!' : ''), 5);
+  wakeHud();
+}
+
+// --- villagers: wander, face you, talk with choices ---
+function villagerMesh(robe, hat) {
+  const t = new MeshBuilder();
+  t.cone(0, 0, 0, 0.52, 1.55, 8, robe);
+  t.box(0, 1.02, 0.24, 0.42, 0.5, 0.14, PALETTE.cream);
+  t.sphere(0, 1.78, 0, 0.27, 5, 8, hex(0xf2c49b));
+  t.cone(0, 1.95, 0, 0.46, 0.55, 8, hat);
+  t.box(0.45, 0.75, 0.1, 0.16, 0.7, 0.18, robe);
+  t.box(-0.45, 0.75, 0.1, 0.16, 0.7, 0.18, robe);
+  return t.build(gl);
+}
+const VILLAGERS = [
+  { name: 'Mira the Baker', mesh: villagerMesh(hex(0xc85a7a), hex(0xf2c14e)),
+    route: [[-8, 44], [4, 46], [10, 38], [0, 32]], seg: 0, t: 0.2, pos: [-8, 0, 44], heading: 0, talked: 0,
+    lines: ['Fresh rolls at dawn, traveller. The windmill flour makes them sing.',
+      'At night I leave a lantern out — for the fireflies, mostly.'],
+    hint: 'Mira: "A moonshard sleeps in the west meadow. It hums when you near it — follow the pitch!"',
+    story: 'Mira: "Rowan planted the great oak the year the bay froze. He still talks to it." +40' },
+  { name: 'Tom the Fisher', mesh: villagerMesh(hex(0x3a7ca8), hex(0xe0643a)),
+    route: [[-52, 6], [-40, -2], [-58, -18], [-46, 12]], seg: 1, t: 0.5, pos: [-46, 0, 0], heading: 0, talked: 0,
+    lines: ['Mirror Lake is calmest just after the Moondial turns to dawn.',
+      'Saw a shooting star over the bay last night. Made a wish.'],
+    hint: 'Tom: "One moonshard glows on the Mirror Lake shore. The lighthouse beam points the way."',
+    story: 'Tom: "The crystal on the isle hums in B-flat. Tap it with E and listen." +40' },
+  { name: 'Wren the Kite-Kid', mesh: villagerMesh(hex(0x3f9e5f), hex(0x9a5fc0)),
+    route: [[14, 52], [22, 44], [12, 36], [4, 50]], seg: 2, t: 0.1, pos: [14, 0, 52], heading: 0, talked: 0,
+    lines: ['Race you to the windmill! …Okay, maybe after lunch.',
+      'Thermals are just sky-stairs. Everyone knows that.'],
+    hint: 'Wren: "The attuned moonshard sparkles BIGGER than the others. Collect them in song order!"',
+    story: 'Wren: "I tied a bell to the balloon rope. Press E at the mooring post!" +40' },
+  { name: 'Old Bram', mesh: villagerMesh(hex(0x8a5a33), hex(0x2e3a4a)),
+    route: [[-30, 22], [-38, 14], [-28, 8], [-20, 18]], seg: 0, t: 0.7, pos: [-30, 0, 22], heading: 0, talked: 0,
+    lines: ['Windmill sails creak a warning before storms. Give her a spin with E.',
+      'Full moon makes the shards generous. Turn the Moondial, count the days.'],
+    hint: 'Bram: "Resonance, lad: gather the singing shard, then the next before the song fades."',
+    story: 'Bram: "I rang the lighthouse foghorn in the great fog of… eh, press E there yourself." +40' },
+];
+let dialogue = null; // { villager, stage }
+function talkTo(v) {
+  dialogue = { villager: v };
+  sound.dialogue();
+  toast(`${v.name}: "${v.lines[v.talked % v.lines.length]}"`, 5);
+  v.talked++;
+  wakeHud();
+}
+function dialogueChoice(n) {
+  if (!dialogue) return;
+  const v = dialogue.villager;
+  dialogue = null;
+  sound.choice();
+  if (n === 1) { toast(v.hint, 6); }
+  else {
+    toast(v.story, 6);
+    if (!v.storyRewarded) { v.storyRewarded = true; awardCombo(40, 'VILLAGE TALE'); }
+  }
+  wakeHud();
+}
+
+// --- environmental objects you can poke ---
+const CRATES = [
+  { x: -6, z: 47, tilt: 0, vel: 0, cool: 0 }, { x: -4.8, z: 47.4, tilt: 0, vel: 0, cool: 0 },
+  { x: 12, z: 33, tilt: 0, vel: 0, cool: 0 }, { x: 13.2, z: 33.6, tilt: 0, vel: 0, cool: 0 },
+  { x: -14, z: 38, tilt: 0, vel: 0, cool: 0 }, { x: 18, z: 46, tilt: 0, vel: 0, cool: 0 },
+];
+const crateGl = (() => {
+  const t = new MeshBuilder();
+  t.box(0, 0.45, 0, 0.9, 0.9, 0.9, PALETTE.wood);
+  t.box(0, 0.45, 0, 0.98, 0.16, 0.98, PALETTE.woodDark);
+  t.box(0, 0.45, 0, 0.16, 0.98, 0.98, PALETTE.woodDark);
+  return t.build(gl);
+})();
+const dialGl = (() => {
+  const t = new MeshBuilder();
+  t.cylinder(0, 0, 0, 1.7, 2.0, 0.5, 10, PALETTE.stone);
+  t.ring(0, 0.55, 0, 1.15, 1.45, 20, PALETTE.gold, 0.55);
+  t.cylinder(0, 0.5, 0, 0.22, 0.3, 1.5, 7, PALETTE.rockDark);
+  t.octahedron(0, 2.35, 0, 0.42, 1.8, hex(0xc8b8ff), 1.15);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU;
+    t.box(Math.cos(a) * 1.3, 0.75, Math.sin(a) * 1.3, 0.22, 0.5, 0.22, PALETTE.crystal, 0.8);
+  }
+  return t.build(gl);
+})();
+const dialArmGl = (() => {
+  const t = new MeshBuilder();
+  t.box(0.85, 0, 0, 1.9, 0.14, 0.3, PALETTE.gold, 0.7);
+  t.octahedron(1.85, 0.1, 0, 0.24, 1.5, hex(0x9fe8e0), 1.1);
+  return t.build(gl);
+})();
+let windmillBoost = 0;
+let balloonDip = 0;
+let beamSweep = false;
+let honkCool = 0;
+const objectState = { windmill: 0, lighthouse: 0, balloon: 0, crystal: 0 };
+function pokeObject(id) {
+  const focus = focusPos();
+  if (id === 'windmill') {
+    windmillBoost = 10; objectState.windmill++;
+    sound.windmillCreak();
+    spawnParticles(-40, groundHeight(-40, 12) + 8.4, 12, 34, hex(0xbfeef2),
+      { speed: 3.4, up: 2.2, life: 1.1, gravity: -0.6, size: 0.55 });
+    toast('The windmill sails spin up — a gust rolls down Windmill Hill!', 4);
+    if (objectState.windmill === 1) awardCombo(50, 'WINDMILL GUST');
+  } else if (id === 'lighthouse') {
+    beamSweep = !beamSweep; objectState.lighthouse++;
+    sound.foghorn();
+    toast(beamSweep ? 'Foghorn! The beam sweeps the bay in wide arcs.'
+      : 'Foghorn! The beam returns to guiding you to moonshards.', 4);
+    if (objectState.lighthouse === 1) awardCombo(50, 'FOGHORN');
+  } else if (id === 'balloon') {
+    balloonDip = 6; objectState.balloon++;
+    sound.balloonBell();
+    spawnParticles(16, groundHeight(16, 58) + 3, 58, 30, PALETTE.gold,
+      { speed: 2.4, up: 3, life: 1, size: 0.5 });
+    toast('You ring the mooring bell — the balloon dips down to say hello!', 4);
+    if (objectState.balloon === 1) awardCombo(50, 'BALLOON BELL');
+  } else if (id === 'crystal') {
+    objectState.crystal++;
+    sound.crystalChime();
+    spawnParticles(LAKE.x, LAKE.waterY + 3.4, LAKE.z, 44, PALETTE.crystal,
+      { speed: 3.6, up: 2.6, life: 1.2, gravity: -1.4, size: 0.6 });
+    toast('The Mirror Crystal rings a clear chord across the lake.', 4);
+    if (objectState.crystal === 1) awardCombo(50, 'CRYSTAL CHORD');
+  }
+  void focus;
+  wakeHud();
+}
+
+// --- pass-by life: bird flock, shooting stars ---
+let flock = null;
+let flockTimer = 14;
+let starTimer = 9;
+let shootingStar = null;
+
+// --- contextual HUD: fade when nothing needs you ---
+let hudIdleTimer = 0;
+let lastRegion = '';
+function wakeHud() {
+  hudIdleTimer = 0;
+  document.body.classList.remove('hud-idle');
+}
+
+// --- round2 per-frame update ---
+function updateRound2(dt, env) {
+  // Moondial time shift: smooth, visible flow of the sky.
+  if (state.timeShift) {
+    const sh = state.timeShift;
+    sh.t += dt;
+    const f = clamp(sh.t / sh.dur, 0, 1);
+    const ease = f * f * (3 - 2 * f);
+    state.timeOfDay = (sh.from + (sh.to - sh.from) * ease) % 1;
+    skyBucket = -1;
+    if (f >= 1) state.timeShift = null;
+  }
+  dialSpin = Math.max(0, dialSpin - dt * 0.35);
+  windmillBoost = Math.max(0, windmillBoost - dt);
+  balloonDip = Math.max(0, balloonDip - dt);
+  honkCool = Math.max(0, honkCool - dt);
+  if (state.resonanceTimer > 0) {
+    state.resonanceTimer -= dt;
+    if (state.resonanceTimer <= 0) state.resonance = 0;
+  }
+
+  // Villagers stroll their routes; pause and face you when close.
+  const focus = focusPos();
+  for (const v of VILLAGERS) {
+    const d = dist2d(focus[0], focus[2], v.pos[0], v.pos[2]);
+    if (d > 4.2 || roverState.active) {
+      const a = v.route[v.seg];
+      const b = v.route[(v.seg + 1) % v.route.length];
+      v.t += dt * 0.055;
+      if (v.t >= 1) { v.t = 0; v.seg = (v.seg + 1) % v.route.length; }
+      const nx = lerp(a[0], b[0], v.t);
+      const nz = lerp(a[1], b[1], v.t);
+      v.heading = Math.atan2(nx - v.pos[0], nz - v.pos[2]);
+      v.pos[0] = nx; v.pos[2] = nz;
+    } else {
+      v.heading = angleDamp(v.heading, Math.atan2(focus[0] - v.pos[0], focus[2] - v.pos[2]), 6, dt);
+      if (!v.waved && d < 3.2) {
+        v.waved = true;
+        spawnParticles(v.pos[0], groundHeight(v.pos[0], v.pos[2]) + 2.3, v.pos[2], 6,
+          hex(0xf26d9d), { speed: 0.7, up: 1.1, life: 0.9, gravity: -0.4, size: 0.45 });
+        sound.dialogue();
+      }
+    }
+    if (d > 9) v.waved = false;
+    v.pos[1] = groundHeight(v.pos[0], v.pos[2]);
+  }
+
+  // Crates topple when bumped (on foot or by rover), then right themselves.
+  for (const c of CRATES) {
+    c.cool = Math.max(0, c.cool - dt);
+    const d = dist2d(focus[0], focus[2], c.x, c.z);
+    const speed = roverState.active ? Math.abs(roverState.speed) : player.speed2d;
+    if (d < 1.15 && speed > 2.2 && c.cool <= 0) {
+      c.vel = 5.5; c.cool = 2.5;
+      sound.crateThud();
+      spawnParticles(c.x, groundHeight(c.x, c.z) + 0.7, c.z, 10, hex(0xd9c49a),
+        { speed: 1.8, up: 1.4, life: 0.6, size: 0.45 });
+      if (!c.counted) { c.counted = true; awardCombo(25, 'CRATE TOPPLE'); }
+    }
+    c.vel += (-26 * c.tilt - 4.5 * c.vel) * dt;
+    c.tilt = clamp(c.tilt + c.vel * dt, -0.5, 0.9);
+  }
+
+  // Bird flock crosses the valley now and then (daytime).
+  flockTimer -= dt;
+  if (!flock && flockTimer <= 0 && env.night < 0.4) {
+    flock = { x: -240, y: 52 + rng() * 18, z: -60 + rng() * 120, vx: 17 };
+    flockTimer = 26 + rng() * 30;
+  }
+  if (flock) {
+    flock.x += flock.vx * dt;
+    if (flock.x > 250) flock = null;
+  }
+  // Shooting stars at night.
+  starTimer -= dt;
+  if (!shootingStar && starTimer <= 0 && env.night > 0.6) {
+    shootingStar = { t: 0, x: (rng() - 0.5) * 300, y: 130 + rng() * 60, z: -180 - rng() * 80 };
+    starTimer = 11 + rng() * 16;
+    sound.shootingStar();
+  }
+  if (shootingStar) {
+    shootingStar.t += dt;
+    if (shootingStar.t > 1.1) shootingStar = null;
+  }
+
+  // Contextual HUD idle fade (never during race / prompt / toast / dialogue).
+  hudIdleTimer += dt;
+  const region = placeNameAt(focus[0], focus[2]);
+  if (region !== lastRegion) { lastRegion = region; wakeHud(); }
+  const busy = race.active || dialogue || state.toastTimer > 0 || state.comboTimer > 0
+    || el.prompt.classList.contains('show') || roverState.active || player.gliding;
+  if (busy) wakeHud();
+  else if (hudIdleTimer > 7) document.body.classList.add('hud-idle');
+}
+
+// --- round2 rendering ---
+function drawRound2(env) {
+  const focus = focusPos();
+  // Moondials with rotating arm (arm angle = time of day; spins on turn).
+  for (const dial of DIALS) {
+    const gy = groundHeight(dial.x, dial.z);
+    renderer.draw(dialGl, composeMatrix([dial.x, gy, dial.z], 0.4, 0, 0));
+    const armYaw = state.timeOfDay * TAU + dialSpin * 9;
+    renderer.draw(dialArmGl, composeMatrix([dial.x, gy + 1.55, dial.z], armYaw, 0, 0));
+    drawShadow(dial.x, dial.z, 2.1, 0);
+  }
+  // Villagers.
+  for (const v of VILLAGERS) {
+    const bob = Math.abs(Math.sin(state.time * 5 + v.pos[0])) * 0.05;
+    renderer.draw(v.mesh, composeMatrix([v.pos[0], v.pos[1] + bob, v.pos[2]], v.heading, 0, 0));
+    drawShadow(v.pos[0], v.pos[2], 0.8, 0);
+  }
+  // Crates (tilt around base edge feel via pitch).
+  for (const c of CRATES) {
+    renderer.draw(crateGl, composeMatrix(
+      [c.x, groundHeight(c.x, c.z), c.z], c.x * 1.7, c.tilt, 0));
+  }
+  // Attuned moonshard: bigger pulse + light pillar so the sequence reads.
+  if (env.night > 0.4) {
+    const ai = attunedMoonIndex();
+    if (ai >= 0) {
+      const s = MOONSHARDS[ai];
+      const sy = groundHeight(s.x, s.z) + s.lift;
+      const pulse = 1.45 + Math.sin(state.time * 3.2) * 0.3;
+      renderer.draw(moonshardGl, composeMatrix([s.x, sy + 0.9, s.z], -state.time * 2.4, 0, 0, pulse),
+        { alpha: clamp((env.night - 0.4) / 0.3, 0, 1) });
+      renderer.draw(beamGl, composeMatrix([s.x, sy - 1, s.z], 0, Math.PI, 0, [0.16, 0.5, 0.16]),
+        { alpha: 0.13 * env.night, unlit: true, doubleSide: true });
+    }
+    // Aurora ribbons once 4+ moonshards sing (environmental change).
+    if (state.moonTaken.size >= 4) {
+      const pts = new Float32Array(90 * 8);
+      for (let i = 0; i < 90; i++) {
+        const o = i * 8;
+        const fx = -260 + i * 5.8;
+        pts[o] = camera.pos[0] + fx;
+        pts[o + 1] = 118 + Math.sin(i * 0.32 + state.time * 0.7) * 15 + (i % 3) * 8;
+        pts[o + 2] = camera.pos[2] - 255;
+        pts[o + 3] = 0.35; pts[o + 4] = 0.95; pts[o + 5] = 0.75;
+        pts[o + 6] = env.night * (0.34 + 0.2 * Math.sin(i * 0.5 + state.time * 1.3));
+        pts[o + 7] = 15;
+      }
+      renderer.drawPoints(pts);
+    }
+  }
+  // Bird flock as a V of dark points.
+  if (flock) {
+    const pts = new Float32Array(13 * 8);
+    for (let i = 0; i < 13; i++) {
+      const o = i * 8;
+      const wing = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+      pts[o] = flock.x - Math.abs(wing) * 2.4;
+      pts[o + 1] = flock.y + Math.sin(state.time * 6 + i) * 0.5;
+      pts[o + 2] = flock.z + wing * 2.6;
+      pts[o + 3] = 0.12; pts[o + 4] = 0.16; pts[o + 5] = 0.22;
+      pts[o + 6] = 0.85; pts[o + 7] = 2.6;
+    }
+    renderer.drawPoints(pts);
+  }
+  // Shooting star streak.
+  if (shootingStar) {
+    const pts = new Float32Array(16 * 8);
+    for (let i = 0; i < 16; i++) {
+      const o = i * 8;
+      const back = i * 3.2;
+      pts[o] = shootingStar.x + shootingStar.t * 130 - back;
+      pts[o + 1] = shootingStar.y - shootingStar.t * 46 + back * 0.35;
+      pts[o + 2] = shootingStar.z;
+      pts[o + 3] = 0.95; pts[o + 4] = 0.97; pts[o + 5] = 1;
+      pts[o + 6] = (1 - i / 16) * 0.9; pts[o + 7] = 3.4 - i * 0.16;
+    }
+    renderer.drawPoints(pts);
+  }
+  void focus;
+}
+
 
 // --------------------------------------------------------------------- camera
 
@@ -1349,16 +1793,18 @@ function render(env) {
       { unlit: true, doubleSide: true, alpha: 0.95 });
   }
   if (env.night > 0.25) {
-    // Same bay-side azimuth as the shader moonlight (see gl.js _deriveEnv),
-    // so the disc, halo and lighting agree and the moon is in frame.
-    const moonDir = normalize3([
-      0.38 - env.sunDir[0] * 0.18,
-      0.34 + Math.max(0, -env.elevation) * 0.22,
-      -0.88,
-    ]);
+    const moonDir = normalize3([-env.sunDir[0] * 0.7, Math.max(0.42, -env.elevation + 0.35), 0.55]);
     const moonPos = [cam[0] + moonDir[0] * 640, cam[1] + moonDir[1] * 640, cam[2] + moonDir[2] * 640];
-    renderer.draw(moonGl, composeMatrix(moonPos, camera.yaw + Math.PI, -camera.pitch, 0),
-      { unlit: true, doubleSide: true, alpha: env.night });
+    const phGlow = MOON_PHASES[state.moonPhase].glow;
+    renderer.draw(moonGl, composeMatrix(moonPos, camera.yaw + Math.PI, -camera.pitch, 0, 0.8 + phGlow * 0.35),
+      { unlit: true, doubleSide: true, alpha: env.night * clamp(phGlow, 0.6, 1) });
+    if (state.moonPhase < 3) { // phase shadow bites into the disc
+      const bite = (3 - state.moonPhase) * 7.5;
+      renderer.draw(shadowGl, composeMatrix(
+        [moonPos[0] + bite, moonPos[1] + bite * 0.3, moonPos[2] - 4],
+        camera.yaw + Math.PI, -camera.pitch, 0, 13),
+        { unlit: true, doubleSide: true, alpha: env.night * 0.92 });
+    }
     // Stars.
     const starPts = new Float32Array(starDirs.length * 8);
     starDirs.forEach((d, i) => {
@@ -1369,8 +1815,8 @@ function render(env) {
       starPts[o + 3] = 0.92;
       starPts[o + 4] = 0.95;
       starPts[o + 5] = 1;
-      starPts[o + 6] = env.night * (0.35 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * 2 + i)));
-      starPts[o + 7] = d[3] * 1.9;
+      starPts[o + 6] = env.night * (0.45 + 0.4 * Math.sin(state.time * 2 + i));
+      starPts[o + 7] = d[3] * 1.6;
     });
     renderer.drawPoints(starPts);
   }
@@ -1392,7 +1838,7 @@ function render(env) {
     millBase[2] + Math.cos(0.7) * 2.15,
   ];
   renderer.draw(bladesGl,
-    composeMatrix(bladeCentre, 0.7, 0, state.time * 0.55));
+    composeMatrix(bladeCentre, 0.7, 0, state.time * (0.55 + windmillBoost * 0.85)));
 
   // Mirror Crystal spins above its isle.
   const crystalY = LAKE.waterY + 3.1 + Math.sin(state.time * 0.9) * 0.35;
@@ -1423,34 +1869,6 @@ function render(env) {
     renderer.draw(shardGl, composeMatrix([s.x, sy, s.z], state.time * 2.2 + i, 0, 0));
   });
 
-  // Moon shards fade in with the night; a pale pillar marks the nearest
-  // remaining one so night hunting has a readable goal across the valley.
-  if (env.night > 0.3) {
-    const moonAlpha = clamp((env.night - 0.3) / 0.45, 0, 1);
-    let nearest = null;
-    let nearestD = 1e9;
-    const focus = focusPos();
-    MOON_SHARDS.forEach((s, i) => {
-      if (state.moonTaken.has(i)) return;
-      const sy = groundHeight(s.x, s.z) + s.lift
-        + Math.sin(state.time * 1.7 + i * 2.3) * 0.26;
-      renderer.draw(moonShardGl,
-        composeMatrix([s.x, sy, s.z], -state.time * 1.9 + i, 0, 0),
-        { alpha: moonAlpha });
-      const d = dist2d(focus[0], focus[2], s.x, s.z);
-      if (d < nearestD) {
-        nearestD = d;
-        nearest = s;
-      }
-    });
-    if (nearest && nearestD > 9) {
-      const gy = groundHeight(nearest.x, nearest.z);
-      renderer.draw(beamGl,
-        composeMatrix([nearest.x, gy, nearest.z], 0, 0, 0, [0.32, 0.55, 0.32]),
-        { alpha: 0.13 * moonAlpha, unlit: true, doubleSide: true });
-    }
-  }
-
   // Grand Prix gates (only while racing, plus a ghost of gate 1 otherwise).
   if (race.active) {
     GATES.forEach((g, i) => {
@@ -1468,15 +1886,40 @@ function render(env) {
     const a = state.time * b.speed + b.phase;
     const bx = b.cx + Math.cos(a) * b.r;
     const bz = b.cz + Math.sin(a) * b.r;
-    const by = b.h + Math.sin(state.time * 0.35 + b.phase) * 2.4;
+    const by = b.h + Math.sin(state.time * 0.35 + b.phase) * 2.4 - (b === balloons[0] ? Math.min(balloonDip, 1) * 13 : 0);
     renderer.draw(b.mesh, composeMatrix([bx, by, bz], -a, 0, Math.sin(state.time * 0.5 + b.phase) * 0.04));
     drawShadow(bx, bz, 3.2, by - groundHeight(bx, bz));
   }
 
-  // Lighthouse beam sweeps the bay after dark.
+  // Moonshards glow after dark, ringed by drifting firefly motes.
+  if (env.night > 0.4) {
+    MOONSHARDS.forEach((s, i) => {
+      if (state.moonTaken.has(i)) return;
+      const sy = groundHeight(s.x, s.z) + s.lift + Math.sin(state.time * 1.7 + i * 2.1) * 0.25;
+      renderer.draw(moonshardGl, composeMatrix([s.x, sy, s.z], -state.time * 1.6 + i, 0, 0),
+        { alpha: clamp((env.night - 0.4) / 0.3, 0, 1) });
+    });
+  }
+
+  // Lighthouse beam after dark: it leans toward the nearest sleeping
+  // moonshard (guidance), sweeping slowly once all are gathered.
   if (env.night > 0.3) {
     const lampY = Math.max(groundHeight(-98, -96), 1.2) + 16.4;
-    const beamYaw = state.time * 0.32;
+    let beamYaw = state.time * 0.32;
+    const focus = focusPos();
+    let nearest = null;
+    let nearestD = 1e9;
+    MOONSHARDS.forEach((s, i) => {
+      if (state.moonTaken.has(i)) return;
+      const d = dist2d(focus[0], focus[2], s.x, s.z);
+      if (d < nearestD) { nearestD = d; nearest = s; }
+    });
+    if (nearest && !beamSweep) {
+      beamYaw = Math.atan2(nearest.x - (-98), nearest.z - (-96))
+        + Math.sin(state.time * 0.45) * 0.14;
+    } else if (beamSweep) {
+      beamYaw = state.time * 0.55;
+    }
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw, Math.PI / 2 - 0.06, 0, [1, 1, -1]),
       { alpha: 0.16 * env.night, unlit: true, doubleSide: true });
@@ -1485,6 +1928,7 @@ function render(env) {
       { alpha: 0.16 * env.night, unlit: true, doubleSide: true });
   }
 
+  drawRound2(env);
   drawRover();
   drawPlayer();
   renderer.drawPoints(particleBuffer());
@@ -1511,15 +1955,16 @@ function updateHud(dt, env) {
   if (hudTimer > 0) return;
   hudTimer = 0.12;
 
-  document.body.classList.toggle('night', env.night > 0.5);
-
   const focus = focusPos();
   el.place.textContent = placeNameAt(focus[0], focus[2]);
   const hours = Math.floor(state.timeOfDay * 24);
   const mins = Math.floor((state.timeOfDay * 24 - hours) * 60);
-  el.clock.textContent = `${phaseName(state.timeOfDay)} · ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day}`;
+  el.clock.textContent = `${phaseName(state.timeOfDay)} · ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day} · ${MOON_PHASES[state.moonPhase].icon} ${MOON_PHASES[state.moonPhase].name}` +
+    (state.resonance > 0 ? ` · ♪ resonance ×${state.resonance}` : '');
   el.shards.textContent = `${state.shardsTaken.size} / 12`;
-  el.moon.textContent = `${state.moonTaken.size} / ${MOON_SHARDS.length}`;
+  document.body.classList.toggle('night', env.night > 0.5);
+  el.moonRow.style.display = (env.night > 0.4 || state.moonTaken.size > 0) ? '' : 'none';
+  el.moon.textContent = `${state.moonTaken.size} / 8`;
   const landmarksDone = clamp(state.questIndex - 1, 0, 5);
   el.landmarks.textContent = `${landmarksDone} / 5`;
   el.score.textContent = String(state.score);
@@ -1530,27 +1975,18 @@ function updateHud(dt, env) {
   el.mode.id = 'modePill';
 
   const step = LANDMARKS[state.questIndex];
-  // Night guidance line: nearest waking moon shard, only after dark.
-  let moonLine = '';
-  if (env.night > 0.45 && state.moonTaken.size < MOON_SHARDS.length) {
-    let best = 1e9;
-    MOON_SHARDS.forEach((s, i) => {
-      if (state.moonTaken.has(i)) return;
-      best = Math.min(best, dist2d(focus[0], focus[2], s.x, s.z));
-    });
-    moonLine = ` · ☾ nearest moon shard ${Math.round(best)} m`;
-  }
   if (step) {
     el.questText.textContent = step.quest;
     const d = Math.round(dist2d(focus[0], focus[2], step.x, step.z));
-    el.questDist.textContent = `${step.place} · ${d} m${moonLine}`;
-  } else if (!valleyComplete()) {
-    el.questText.textContent = 'The tale is told — finish the valley collection.';
-    el.questDist.textContent = `Still to gather: ${remainingSummary()}${moonLine}`;
+    el.questDist.textContent = `${step.place} · ${d} m`;
   } else {
-    el.questText.textContent = 'Free roam, champion. Chase shards and gates!';
-    el.questDist.textContent = (race.best ? `Grand Prix best ${formatTime(race.best)}` : '')
-      + (state.completions > 0 ? ` · Valley completed ×${state.completions}` : '');
+    const left = [];
+    if (state.shardsTaken.size < 12) left.push(`★ ${state.shardsTaken.size}/12 shards`);
+    if (state.moonTaken.size < 8) left.push(`☾ ${state.moonTaken.size}/8 moonshards (night)`);
+    el.questText.textContent = left.length
+      ? `Quest chain complete! Still out there: ${left.join(' · ')}`
+      : 'Free roam, champion. Chase gates and beat your best!';
+    el.questDist.textContent = race.best ? `Grand Prix best ${formatTime(race.best)}` : 'G — Grand Prix time trial';
   }
   [...el.questPips.children].forEach((pip, i) => {
     pip.className = 'pip' + (i < state.questIndex ? ' done' : i === state.questIndex ? ' now' : '');
@@ -1560,7 +1996,7 @@ function updateHud(dt, env) {
   const fwd = forwardFromYawPitch(camera.yaw, 0);
   const bearing = (Math.atan2(fwd[0], -fwd[2]) * 180) / Math.PI;
   const pxPerDeg = 60 / 45;
-  const offset = 108 - 30 - ((bearing + 360) % 360) * pxPerDeg - 480;
+  const offset = 150 - 30 - ((bearing + 360) % 360) * pxPerDeg - 480;
   el.compassStrip.style.transform = `translateX(${offset}px)`;
 
   if (race.active) {
@@ -1617,8 +2053,20 @@ function ambientWorld(dt, env) {
       );
     }
   }
-  // Fireflies around the village and Mistwood at night.
-  if (env.night > 0.45 && rng() < dt * 9) {
+  // Fireflies around the village and Mistwood at night, plus a halo of
+  // motes around each sleeping moonshard so they read from a distance.
+  if (env.night > 0.45) {
+    for (let i = 0; i < MOONSHARDS.length; i++) {
+      if (state.moonTaken.has(i) || rng() >= dt * 5) continue;
+      const s = MOONSHARDS[i];
+      const a = rng() * TAU;
+      spawnParticles(s.x + Math.cos(a) * (1 + rng() * 2.2),
+        groundHeight(s.x, s.z) + s.lift + (rng() - 0.5) * 1.6,
+        s.z + Math.sin(a) * (1 + rng() * 2.2),
+        1, hex(0xffe98a), { speed: 0.35, up: 0.3, life: 2.2, gravity: 0.05, size: 0.45 });
+    }
+  }
+  if (env.night > 0.45 && rng() < dt * 14) {
     const nearVillage = rng() < 0.55;
     const cx = nearVillage ? VILLAGE.x : 66;
     const cz = nearVillage ? VILLAGE.z : 60;
@@ -1629,7 +2077,17 @@ function ambientWorld(dt, env) {
       1, hex(0xffe98a), { speed: 0.5, up: 0.25, life: 2.8, gravity: 0.12, size: 0.42 },
     );
   }
-  sound.updateAmbient(dt, env.night < 0.4);
+  // Chimney smoke drifting from village roofs.
+  if (rng() < dt * 6) {
+    const spots = [[-11, 30], [11, 29], [-8, 52], [14, 41], [6, 24]];
+    const [hx, hz] = spots[Math.floor(rng() * spots.length)];
+    spawnParticles(hx + 1.2, groundHeight(hx, hz) + 5.6, hz, 1,
+      hex(0xe8e4da), { speed: 0.3, up: 1.5, life: 3.2, gravity: 0.55, size: 0.85, vx: 0.55 });
+  }
+  sound.updateAmbient(dt, env.night < 0.4, {
+    nearVillage: dist2d(focusPos()[0], focusPos()[2], VILLAGE.x, VILLAGE.z) < 42,
+    aurora: env.night > 0.5 && state.moonTaken.size >= 4,
+  });
 }
 
 let lastStamp = performance.now();
@@ -1643,18 +2101,26 @@ function frame(stamp) {
   state.frameMs = damp(state.frameMs, rawDt * 1000, 4, Math.max(dt, 0.001));
   state.fps = 1000 / Math.max(state.frameMs, 0.01);
 
-  const frozen = state.paused || state.helpOpen || state.mapOpen || state.endOpen;
+  const frozen = state.paused || state.helpOpen || state.mapOpen;
   if (!frozen) {
     state.time += dt;
-    const prevTime = state.timeOfDay;
-    state.timeOfDay = (state.timeOfDay + dt / 420) % 1;
-    if (state.timeOfDay < prevTime) state.day++;
-    state.nightAmt = environmentAt(state.timeOfDay).night;
+    if (!state.timeShift) {
+      const prevTime = state.timeOfDay;
+      state.timeOfDay = (state.timeOfDay + dt / 420) % 1;
+      if (state.timeOfDay < prevTime) state.day++;
+    }
 
     if (roverState.active) updateRover(dt);
     else updatePlayer(dt);
     updatePickupsAndQuests(dt);
+    const envNow = environmentAt(state.timeOfDay);
+    if (envNow.night > 0.6 && state.nightHintDay !== state.day
+        && state.moonTaken.size < MOONSHARDS.length) {
+      state.nightHintDay = state.day;
+      toast('☾ Night falls — moonshards wake. Follow the fireflies and the lighthouse beam.', 5);
+    }
     updateParticles(dt);
+    updateRound2(dt, environmentAt(state.timeOfDay));
     ambientWorld(dt, environmentAt(state.timeOfDay));
     if (!welcomeShown && state.time > 0.6) {
       welcomeShown = true;
@@ -1663,7 +2129,6 @@ function frame(stamp) {
   }
   updateCamera(frozen ? 0.016 : dt);
   const env = environmentAt(state.timeOfDay);
-  state.nightAmt = env.night;
   render(env);
   updateHud(dt, env);
 }
@@ -1689,4 +2154,35 @@ window.__dawnwind = {
   startRace() { if (!race.active) toggleRace(); },
   stopRace() { if (race.active) toggleRace(); },
   summonRover() { if (!roverState.active) toggleRover(); },
+  completeAll() {
+    state.questIndex = LANDMARKS.length;
+    SHARDS.forEach((_, i) => state.shardsTaken.add(i));
+    MOONSHARDS.forEach((_, i) => state.moonTaken.add(i));
+    maybeShowEnding();
+  },
+  moonState() { return { taken: state.moonTaken.size, nightTask: state.nightTask }; },
+  resonanceState() {
+    return { resonance: state.resonance, timer: state.resonanceTimer,
+      attuned: attunedMoonIndex(), moonPhase: state.moonPhase,
+      phaseName: MOON_PHASES[state.moonPhase].name, timeOfDay: state.timeOfDay,
+      shifting: Boolean(state.timeShift) };
+  },
+  turnDial(i = 0) { turnMoondial(DIALS[i]); },
+  setMoonPhase(i) { state.moonPhase = i % MOON_PHASES.length; },
+  talk(i = 0) { talkTo(VILLAGERS[i]); return VILLAGERS[i].name; },
+  villagerPos(i = 0) { return [...VILLAGERS[i].pos]; },
+  choose(n) { dialogueChoice(n); },
+  poke(id) { pokeObject(id); },
+  objectState() { return { ...objectState, windmillBoost, beamSweep, balloonDip }; },
+  hudIdle() { return document.body.classList.contains('hud-idle'); },
+  forceHudIdle() { hudIdleTimer = 99; document.body.classList.add('hud-idle'); },
+  audioTest() {
+    sound.unlock();
+    ['resonance','moonProximity','dialTurn','dialogue','choice','windmillCreak',
+     'foghorn','balloonBell','honk','crateThud','crystalChime','shootingStar',
+     'auroraHum','endingChord','cricket','owl','villageMurmur']
+      .forEach((m) => sound[m](1));
+    sound.updateAmbient(99, false, { nearVillage: true, aurora: true });
+    return Boolean(sound.ctx);
+  },
 };

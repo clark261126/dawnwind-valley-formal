@@ -183,12 +183,53 @@ export class SoundKit {
     this.tone(base * 1.1, 0.11, 'sine', 0.03, base * 0.9, 0.13);
   }
 
-  updateAmbient(dt, isDay) {
+  // ---- round2: interaction + night + endgame synthesized layers ----
+  resonance(step) {
+    // Moonshard resonance: rising glassy arpeggio, brighter each link.
+    const base = 659.25 * Math.pow(1.122, Math.min(step, 7));
+    [1, 1.5, 2, 3].forEach((m, i) => this.tone(base * m, 0.7, 'sine', 0.13 - i * 0.02, null, i * 0.07));
+    this.noiseBurst(0.25, 0.05, 4200);
+  }
+  moonProximity(level) { // soft ping as you near an attuned shard
+    this.tone(880 + level * 440, 0.18, 'sine', 0.03 + level * 0.05);
+  }
+  dialTurn() {
+    this.noiseBurst(0.7, 0.1, 700);
+    [220, 330, 440, 660].forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.1, f * 1.5, i * 0.16));
+  }
+  dialogue() { this.tone(520 + Math.random() * 160, 0.09, 'triangle', 0.07, 640); }
+  choice() { this.tone(784, 0.16, 'triangle', 0.1); this.tone(1046.5, 0.22, 'triangle', 0.09, null, 0.08); }
+  windmillCreak() {
+    this.tone(140, 0.8, 'sawtooth', 0.045, 210);
+    this.noiseBurst(0.6, 0.07, 900);
+    this.tone(196, 0.7, 'triangle', 0.08, 294, 0.25);
+  }
+  foghorn() { this.tone(98, 1.4, 'sawtooth', 0.14, 92); this.tone(147, 1.4, 'triangle', 0.1, 138); }
+  balloonBell() { [1568, 2093, 1568].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.09, null, i * 0.14)); }
+  honk() { this.tone(392, 0.28, 'square', 0.09); this.tone(494, 0.28, 'square', 0.07); }
+  crateThud() { this.noiseBurst(0.16, 0.16, 320); this.tone(90, 0.2, 'sine', 0.14, 55); }
+  crystalChime() { [1046.5, 1318.5, 1568, 2093].forEach((f, i) => this.tone(f, 0.8, 'sine', 0.09, null, i * 0.09)); }
+  shootingStar() { this.tone(1800, 0.7, 'sine', 0.05, 700); }
+  auroraHum() { [261.6, 392, 523.25].forEach((f, i) => this.tone(f, 2.2, 'sine', 0.035, f * 1.01, i * 0.3)); }
+  endingChord() { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this.tone(f, 1.8, 'triangle', 0.11, null, i * 0.12)); }
+  cricket() {
+    for (let i = 0; i < 3; i++) this.tone(4200 + Math.random() * 400, 0.05, 'sine', 0.018, null, i * 0.09);
+  }
+  owl() { this.tone(392, 0.28, 'sine', 0.06, 349); this.tone(392, 0.4, 'sine', 0.055, 330, 0.38); }
+  villageMurmur() { this.noiseBurst(0.8, 0.025, 500); this.tone(300 + Math.random() * 200, 0.2, 'triangle', 0.02); }
+
+  updateAmbient(dt, isDay, opts = {}) {
     if (!this.ctx || !this.enabled) return;
     this.ambientTimer -= dt;
     if (this.ambientTimer <= 0) {
-      this.ambientTimer = 2.5 + Math.random() * 5;
+      this.ambientTimer = 2.2 + Math.random() * 4.5;
       if (isDay && Math.random() < 0.75) this.birdChirp();
+      if (!isDay) { // night layer: crickets + occasional owl
+        if (Math.random() < 0.85) this.cricket();
+        if (Math.random() < 0.22) this.owl();
+      }
+      if (opts.nearVillage && Math.random() < 0.4) this.villageMurmur();
+      if (opts.aurora && Math.random() < 0.3) this.auroraHum();
     }
   }
 }
