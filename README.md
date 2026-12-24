@@ -1,10 +1,12 @@
 # Dawnwind Valley
 
-A stylized low-poly 3D open-world game in a single offline HTML file.
+A stylized low-poly 3D open-world game in plain static files — a hand-written
+WebGL engine, procedural valley, synthesized sound, zero network requests.
 Explore five landmarks, ride thermals on a wind-glider, drift the rover,
 collect twelve star shards, and finish the Grand Prix time trial.
 
-Play: open `game/index.html` in a desktop browser (no network needed).
+Play: serve `game/` with any static server (ES modules need http), e.g.
+`python3 -m http.server -d game`, then open the page in a desktop browser.
 Controls: WASD + mouse, Shift sprint/nitro, Space jump/glide/drift,
 E interact, R rover, G time trial, T day/night, C aerial cam, U hide HUD,
 M map, H help.
