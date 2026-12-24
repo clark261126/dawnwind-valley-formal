@@ -542,7 +542,9 @@ export class Renderer {
   }
 
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    // round3: performance tiers cap the pixel ratio (High 1.75 /
+    // Balanced 1.25 / Performance 1.0) — set from main.js.
+    const dpr = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap || 1.75);
     const w = Math.floor(this.canvas.clientWidth * dpr);
     const h = Math.floor(this.canvas.clientHeight * dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {

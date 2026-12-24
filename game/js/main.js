@@ -141,6 +141,11 @@ const state = {
   timeShift: null,
   fps: 60,
   frameMs: 16,
+  perfTier: 1, // round3: 0 High, 1 Balanced, 2 Performance
+  wrongShardHits: 0,
+  padLaunches: 0,
+  boostHits: 0,
+  ringHits: 0,
 };
 
 const player = {
@@ -157,6 +162,9 @@ const player = {
   jumpBuffer: 0,
   airTime: 0,
   stepAcc: 0,
+  impulseX: 0, // round3: physics-toy horizontal impulse, decays in air/ground
+  impulseZ: 0,
+  padAir: false,
 };
 
 const roverState = {
@@ -201,7 +209,13 @@ let interactQueued = false;
 // ------------------------------------------------------------------ particles
 
 const particles = [];
+const PERF_TIERS = [
+  { name: 'High', dpr: 1.75, particles: 1 },
+  { name: 'Balanced', dpr: 1.25, particles: 0.65 },
+  { name: 'Performance', dpr: 1.0, particles: 0.35 },
+];
 function spawnParticles(x, y, z, count, color, opts = {}) {
+  count = Math.max(1, Math.round(count * PERF_TIERS[state.perfTier].particles));
   const speed = opts.speed ?? 3.2;
   const life = opts.life ?? 0.8;
   const size = opts.size ?? 0.55;
@@ -365,6 +379,15 @@ const el = {
   driftLabel: $('driftLabel'),
   compassStrip: $('compassStrip'),
   perf: $('perfCard'),
+  songCard: $('songCard'),
+  songTitle: $('songTitle'),
+  songPips: $('songPips'),
+  songChainFill: $('songChainFill'),
+  songHint: $('songHint'),
+  muteBtn: $('muteBtn'),
+  volSlider: $('volSlider'),
+  perfBtn: $('perfBtn'),
+  fpsPill: $('fpsPill'),
   debug: $('debugCard'),
   minimap: $('minimap'),
   bigmap: $('bigmap'),
@@ -380,6 +403,8 @@ const el = {
   }
   el.compassStrip.innerHTML = html;
   el.questPips.innerHTML = LANDMARKS.map(() => '<div class="pip"></div>').join('');
+  el.songPips.innerHTML = Array.from({ length: 8 }, (_, i) =>
+    `<div class="songPip">${i + 1}</div>`).join('');
 }
 
 function toast(message, seconds = 3.6) {
@@ -478,17 +503,46 @@ function drawMap(canvasEl, base, labelled) {
     ctx.arc(px, py, labelled ? 3.4 : 2.2, 0, TAU);
     ctx.fill();
   });
-  // moonshards only show on the map after dark
+  // moonshards only show on the map after dark; round3: the attuned one
+  // gets a pulsing white ring + its song number, the rest stay dim.
   if (environmentAt(state.timeOfDay).night > 0.5) {
-    ctx.fillStyle = '#7fe3e0';
+    const attuned = attunedMoonIndex();
     MOONSHARDS.forEach((s, i) => {
       if (state.moonTaken.has(i)) return;
       const [px, py] = toPx(s.x, s.z);
+      ctx.fillStyle = i === attuned ? '#7fe3e0' : 'rgba(127,227,224,0.45)';
       ctx.beginPath();
-      ctx.arc(px, py, labelled ? 3.6 : 2.4, 0, TAU);
+      ctx.arc(px, py, i === attuned ? (labelled ? 5 : 3.6) : (labelled ? 3 : 2), 0, TAU);
       ctx.fill();
+      if (i === attuned) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(px, py, (labelled ? 9 : 6.5) + Math.sin(state.time * 4) * 1.6, 0, TAU);
+        ctx.stroke();
+        ctx.fillStyle = '#17303c';
+        ctx.font = `900 ${labelled ? 11 : 9}px sans-serif`;
+        ctx.fillText(String(moonOrderPos(i)), px - 3, py - (labelled ? 12 : 9));
+      }
     });
   }
+  // round3 toys on the map: red pads, gold strips, cyan rings
+  JUMP_PADS.forEach((p) => {
+    const [px, py] = toPx(p.x, p.z);
+    ctx.fillStyle = '#d94f3d';
+    ctx.beginPath(); ctx.arc(px, py, labelled ? 3.4 : 2.3, 0, TAU); ctx.fill();
+  });
+  BOOST_STRIPS.forEach((p) => {
+    const [px, py] = toPx(p.x, p.z);
+    ctx.fillStyle = '#f2b63c';
+    ctx.fillRect(px - 2.4, py - 2.4, 4.8, 4.8);
+  });
+  BOOST_RINGS.forEach((p) => {
+    const [px, py] = toPx(p.x, p.z);
+    ctx.strokeStyle = '#57c8e8';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(px, py, labelled ? 4.4 : 3.2, 0, TAU); ctx.stroke();
+  });
   // gates during a race
   if (race.active) {
     GATES.forEach((g, i) => {
@@ -627,9 +681,21 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyV': {
       const on = sound.toggle();
-      toast(on ? 'Sound on' : 'Sound off');
+      syncSettingsUi();
+      toast(on ? `Sound on · volume ${Math.round(sound.volume * 100)}%` : 'Muted (V to unmute)');
       break;
     }
+    case 'BracketLeft':
+      sound.unlock(); sound.setVolume(sound.volume - 0.1); syncSettingsUi();
+      toast(`Volume ${Math.round(sound.volume * 100)}%`); sound.uiClick();
+      break;
+    case 'BracketRight':
+      sound.unlock(); sound.setVolume(sound.volume + 0.1); syncSettingsUi();
+      toast(`Volume ${Math.round(sound.volume * 100)}%`); sound.uiClick();
+      break;
+    case 'KeyO':
+      cyclePerfTier();
+      break;
     case 'Escape':
       if ($('endingOverlay').classList.contains('show')) {
         closeEnding(false);
@@ -697,6 +763,41 @@ function inputAxes() {
 
 const sprinting = () => keys.has('ShiftLeft') || keys.has('ShiftRight');
 const spaceHeld = () => keys.has('Space');
+
+// ------------------------------------------------- round3 settings / perf
+function syncSettingsUi() {
+  el.muteBtn.textContent = sound.enabled && sound.volume > 0 ? '🔊' : '🔇';
+  el.volSlider.value = String(Math.round(sound.volume * 100));
+  el.perfBtn.textContent = `⚙ ${PERF_TIERS[state.perfTier].name}`;
+}
+function applyPerfTier() {
+  renderer.pixelRatioCap = PERF_TIERS[state.perfTier].dpr;
+  syncSettingsUi();
+}
+function cyclePerfTier() {
+  state.perfTier = (state.perfTier + 1) % PERF_TIERS.length;
+  applyPerfTier();
+  toast(`Performance: ${PERF_TIERS[state.perfTier].name} · ${Math.round(state.fps)} FPS (O to change)`);
+  sound.uiClick();
+}
+el.muteBtn.addEventListener('click', () => {
+  sound.unlock();
+  const on = sound.toggle();
+  syncSettingsUi();
+  toast(on ? 'Sound on' : 'Muted');
+});
+el.volSlider.addEventListener('input', () => {
+  sound.unlock();
+  sound.setVolume(Number(el.volSlider.value) / 100);
+  el.muteBtn.textContent = sound.enabled && sound.volume > 0 ? '🔊' : '🔇';
+});
+el.volSlider.addEventListener('change', () => {
+  toast(`Volume ${Math.round(sound.volume * 100)}%`);
+  sound.uiClick();
+});
+el.perfBtn.addEventListener('click', cyclePerfTier);
+el.fpsPill.addEventListener('click', cyclePerfTier);
+applyPerfTier();
 
 // ------------------------------------------------------------------- gameplay
 
@@ -805,6 +906,7 @@ function closeEnding(restart) {
   state.nightTask = 0;
   state.resonance = 0;
   state.resonanceTimer = 0;
+  state.wrongShardHits = 0;
   state.endingShown = false;
   state.day++;
   state.timeOfDay = 0.35;
@@ -912,6 +1014,17 @@ function updatePlayer(dt) {
       player.pos[2] += dir[1] * player.speed2d * dt * (mLen > 0.01 || !player.grounded ? 1 : 0);
     }
 
+    // round3: toy impulse carries you through the air, bleeds off on ground
+    if (player.impulseX || player.impulseZ) {
+      player.pos[0] += player.impulseX * dt;
+      player.pos[2] += player.impulseZ * dt;
+      const decay = Math.exp(-(player.grounded ? 2.6 : 0.55) * dt);
+      player.impulseX *= decay;
+      player.impulseZ *= decay;
+      if (Math.hypot(player.impulseX, player.impulseZ) < 0.15) {
+        player.impulseX = 0; player.impulseZ = 0;
+      }
+    }
     if (player.jumpBuffer > 0 && player.coyote > 0) {
       player.velY = 8.6;
       player.grounded = false;
@@ -943,6 +1056,13 @@ function updatePlayer(dt) {
       spawnParticles(player.pos[0], floorY + 0.2, player.pos[2], 14,
         hex(0xd9c49a), { speed: 2.4, up: 1.1, life: 0.55, size: 0.45 });
       if (player.airTime > 1.15) awardCombo(50, 'BIG AIR');
+      if (player.padAir) { // round3: stick-the-landing ring + thud
+        player.padAir = false;
+        sound.landRing();
+        spawnParticles(player.pos[0], floorY + 0.25, player.pos[2], 26,
+          hex(0x7fe3e0), { speed: 4.6, up: 0.7, life: 0.65, gravity: -1, size: 0.55 });
+        if (player.airTime > 0.9) awardCombo(40, 'STICK THE LANDING');
+      }
     }
     player.pos[1] = floorY;
     player.velY = 0;
@@ -1111,10 +1231,12 @@ function updatePickupsAndQuests(dt) {
     }
   });
 
-  // Moonshards wake only after dark. Round2 resonance: they sing in a
-  // sequence — collect the attuned (big, pillared) shard to build a
-  // resonance chain before the song fades; out-of-order still counts but
-  // breaks the chain. Proximity makes the attuned shard ping faster.
+  // Moonshards wake only after dark. Round3 anti-error resonance: the
+  // song order is always shown (song card + numbered pips + arrow), and
+  // touching a non-current shard does NOT collect it and does NOT break
+  // the chain — it hums "not yet", names the shard the song needs, and
+  // gently bounces you back. Only the attuned (glowing, pillared) shard
+  // collects, so the order is playable without reading instructions.
   const nightAmt = environmentAt(state.timeOfDay).night;
   if (nightAmt > 0.55) {
     const attuned = attunedMoonIndex();
@@ -1131,33 +1253,59 @@ function updatePickupsAndQuests(dt) {
             { speed: 0.6, up: 1.6, life: 0.8, gravity: 0.4, size: 0.5 });
         }
       }
-      if (d < 2.7) {
-        state.moonTaken.add(i);
-        const inSequence = i === attuned;
-        if (inSequence) {
-          state.resonance = Math.min(state.resonance + 1, 8);
-          state.resonanceTimer = MOON_PHASES[state.moonPhase].window;
-          sound.resonance(state.resonance);
-        } else {
-          state.resonance = 0;
-          state.resonanceTimer = 0;
-          sound.shard(state.moonTaken.size + 3);
+      if (d < 2.7 && i !== attuned) {
+        // --- anti-error: wrong shard, chain stays safe ---
+        if (state.time >= (wrongShardCool[i] || 0)) {
+          wrongShardCool[i] = state.time + 2.6;
+          state.wrongShardHits++;
+          sound.wrongShard();
+          spawnParticles(s.x, sy, s.z, 22, hex(0xf26d9d),
+            { speed: 2.2, up: 1.6, life: 0.8, gravity: -1.5, size: 0.55 });
+          // gentle bounce-back away from the shard (foot or rover)
+          const bx = focus[0] - s.x;
+          const bz = focus[2] - s.z;
+          const bl = Math.hypot(bx, bz) || 1;
+          if (roverState.active) {
+            roverState.speed = -Math.sign(roverState.speed || 1) * 4;
+            roverState.pos[0] += (bx / bl) * 1.4;
+            roverState.pos[2] += (bz / bl) * 1.4;
+          } else {
+            player.impulseX = (bx / bl) * 6.5;
+            player.impulseZ = (bz / bl) * 6.5;
+            player.velY = Math.max(player.velY, 3.2);
+            player.grounded = false;
+            player.squash = -0.3;
+          }
+          camera.shake = Math.max(camera.shake, 0.18);
+          const need = MOONSHARDS[attuned];
+          const needD = Math.round(dist2d(focus[0], focus[2], need.x, need.z));
+          toast(`♪ Not yet — this is #${moonOrderPos(i)} ${MOON_NAMES[i]}. ` +
+            `The song needs #${moonOrderPos(attuned)} ${MOON_NAMES[attuned]} ` +
+            `(${needD} m ${dirArrow(need.x, need.z)}). Chain safe!`, 4.6);
+          wakeHud();
         }
-        spawnParticles(s.x, sy, s.z, inSequence ? 58 : 36, hex(0x9fe8e0),
+      } else if (d < 2.7 && i === attuned) {
+        state.moonTaken.add(i);
+        state.resonance = Math.min(state.resonance + 1, 8);
+        state.resonanceTimer = MOON_PHASES[state.moonPhase].window;
+        sound.resonance(state.resonance);
+        spawnParticles(s.x, sy, s.z, 58, hex(0x9fe8e0),
           { speed: 3.4, up: 3.6, life: 1.25, size: 0.65 });
-        awardCombo(150 + (inSequence ? state.resonance * 40 : 0),
-          inSequence && state.resonance > 1 ? `RESONANCE ×${state.resonance}` : 'MOONSHARD');
+        awardCombo(150 + state.resonance * 40,
+          state.resonance > 1 ? `RESONANCE ×${state.resonance}` : 'MOONSHARD');
         const n = state.moonTaken.size;
+        const next = attunedMoonIndex();
         if (n === 4) { sound.auroraHum(); toast('☾ Four moonshards sing together — aurora ribbons wake over the valley!', 6); }
         else if (n === MOONSHARDS.length) {
           state.score += 500;
           sound.endingChord();
           toast('☾ All 8 moonshards! +500 · Elder Rowan will want to hear of this — at night.', 6);
           maybeShowEnding();
-        } else if (inSequence) {
-          toast(`☾ Resonance ${state.resonance} — the next shard sings louder. Follow the light pillar!`, 3.8);
-        } else {
-          toast(`☾ Moonshard ${n} / 8 — off-sequence; the song resets. Seek the pillared shard.`, 3.8);
+        } else if (next >= 0) {
+          const ns = MOONSHARDS[next];
+          const nd = Math.round(dist2d(focus[0], focus[2], ns.x, ns.z));
+          toast(`♪ #${moonOrderPos(i)} gathered! Next: #${moonOrderPos(next)} ` +
+            `${MOON_NAMES[next]} — ${nd} m ${dirArrow(ns.x, ns.z)} · resonance ×${state.resonance}`, 4.6);
         }
       }
     });
@@ -1215,6 +1363,25 @@ function updatePickupsAndQuests(dt) {
       prompt = `☾ Moonshards ${state.moonTaken.size} / 8 — keep hunting`;
     }
   }
+  // Round3: shard-order prompt — readable at a glance, no instructions needed.
+  if (!prompt && nightAmt > 0.55) {
+    const attuned = attunedMoonIndex();
+    if (attuned >= 0) {
+      let nearI = -1;
+      let nearD = 7;
+      MOONSHARDS.forEach((s, i) => {
+        if (state.moonTaken.has(i)) return;
+        const d = dist2d(focus[0], focus[2], s.x, s.z);
+        if (d < nearD) { nearD = d; nearI = i; }
+      });
+      if (nearI === attuned) {
+        prompt = `♪ <b>#${moonOrderPos(nearI)} ${MOON_NAMES[nearI]}</b> — this one sings! Touch to collect`;
+      } else if (nearI >= 0) {
+        prompt = `☾ #${moonOrderPos(nearI)} ${MOON_NAMES[nearI]} sleeps — song needs ` +
+          `<b>#${moonOrderPos(attuned)} ${MOON_NAMES[attuned]}</b> ${dirArrow(MOONSHARDS[attuned].x, MOONSHARDS[attuned].z)}`;
+      }
+    }
+  }
   // Round2 micro-interactions (only when quest/night prompts are idle).
   if (!prompt && !roverState.active) {
     if (dialogue) {
@@ -1268,6 +1435,24 @@ const MOON_PHASES = [
 function attunedMoonIndex() {
   for (const i of MOON_ORDER) if (!state.moonTaken.has(i)) return i;
   return -1;
+}
+// Round3: named, numbered song order so guidance can say exactly what is next.
+const MOON_NAMES = ['West Meadow', 'Mirror Lake Shore', 'Lighthouse Foot',
+  'Mistwood Edge', 'Starspire Slope', 'Obsidian Approach',
+  'South-West Highland', 'Emberfall Terrace'];
+const moonOrderPos = (i) => MOON_ORDER.indexOf(i) + 1; // 1..8 in song order
+const wrongShardCool = {};
+function dirArrow(tx, tz) {
+  const focus = focusPos();
+  const fwd = forwardFromYawPitch(camera.yaw, 0);
+  const dx = tx - focus[0];
+  const dz = tz - focus[2];
+  const len = Math.hypot(dx, dz) || 1;
+  const dot = (dx / len) * fwd[0] + (dz / len) * fwd[2];
+  const cross = fwd[2] * (dx / len) - fwd[0] * (dz / len);
+  const ang = Math.atan2(cross, dot); // 0 = straight ahead
+  const arrows = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'];
+  return arrows[Math.round(((ang / TAU) % 1 + 1) % 1 * 8) % 8];
 }
 
 // --- Moondials: turn time by hand at landmarks; moon phase advances ---
@@ -1572,6 +1757,16 @@ function drawRound2(env) {
         { alpha: clamp((env.night - 0.4) / 0.3, 0, 1) });
       renderer.draw(beamGl, composeMatrix([s.x, sy - 1, s.z], 0, Math.PI, 0, [0.16, 0.5, 0.16]),
         { alpha: 0.13 * env.night, unlit: true, doubleSide: true });
+      // pulsing ground ring + orbiting note motes mark the target up close
+      const ringR = 3.1 + Math.sin(state.time * 3.2) * 0.55;
+      renderer.draw(markerGl, composeMatrix([s.x, groundHeight(s.x, s.z) + 0.35, s.z],
+        state.time * 1.4, 0, 0, [ringR / 1.85, 0.22, ringR / 1.85]),
+        { alpha: 0.85 * env.night, unlit: true, doubleSide: true });
+      if (rng() < 0.35) {
+        const a = state.time * 2.6;
+        spawnParticles(s.x + Math.cos(a) * 2.2, sy + 1.4, s.z + Math.sin(a) * 2.2, 1,
+          hex(0x7fe3e0), { speed: 0.3, up: 1.7, life: 1, gravity: 0.6, size: 0.5 });
+      }
     }
     // Aurora ribbons once 4+ moonshards sing (environmental change).
     if (state.moonTaken.size >= 4) {
@@ -1618,6 +1813,213 @@ function drawRound2(env) {
     renderer.drawPoints(pts);
   }
   void focus;
+}
+
+
+// ============================================================ round3 toys
+// Spatial physics toys: bounce mushrooms (jump pads), road boost strips
+// and glider boost rings. Real impulses shared by foot / glider / rover,
+// placed on routes to landmarks, shards and the terrace. Same analytic
+// heightfield for placement, so collision and camera stay consistent.
+const PAD_MESH = (() => {
+  const t = new MeshBuilder();
+  t.ring(0, 0.12, 0, 1.7, 2.35, 22, hex(0x2e8c8c), 0.75);
+  t.cylinder(0, 0, 0, 0.85, 0.62, 1.05, 10, PALETTE.cream);
+  t.sphere(0, 1.22, 0, 1.55, 5, 12, hex(0xd94f3d), 0.35, 0.55);
+  [[0.8, 1.72, 0.4], [-0.9, 1.62, -0.3], [0.1, 1.95, -0.8], [-0.4, 1.8, 0.9]]
+    .forEach(([x, y, z]) => t.sphere(x, y, z, 0.3, 4, 7, PALETTE.cream, 0.25, 0.5));
+  return t.build(gl);
+})();
+const STRIP_MESH = (() => {
+  const t = new MeshBuilder();
+  t.box(0, 0.09, 0, 3.4, 0.18, 6.4, hex(0x2c3a4a), 0.15);
+  for (let i = 0; i < 3; i++) {
+    const z = -2 + i * 2;
+    // chevrons pointing +z (strip forward)
+    const a = new MeshBuilder(); a.box(0, 0, 0, 0.55, 0.14, 1.7, PALETTE.gold, 0.95);
+    t.place(a, [-0.72, 0.24, z], 0.62);
+    const b = new MeshBuilder(); b.box(0, 0, 0, 0.55, 0.14, 1.7, PALETTE.gold, 0.95);
+    t.place(b, [0.72, 0.24, z], -0.62);
+  }
+  t.box(-1.85, 0.3, 0, 0.22, 0.6, 6.4, hex(0x57c8e8), 0.8);
+  t.box(1.85, 0.3, 0, 0.22, 0.6, 6.4, hex(0x57c8e8), 0.8);
+  return t.build(gl);
+})();
+const RING_MESH = (() => {
+  const t = new MeshBuilder();
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * TAU;
+    t.sphere(Math.cos(a) * 3.1, Math.sin(a) * 3.1, 0, 0.34, 4, 7,
+      i % 2 ? PALETTE.gold : hex(0x57c8e8), 1.0);
+  }
+  t.octahedron(0, 3.9, 0, 0.5, 1.7, PALETTE.gold, 1.1);
+  return t.build(gl);
+})();
+// dir = launch heading (radians, atan2(dx,dz) convention); power = velY
+const JUMP_PADS = [
+  { x: 16, z: 60, dir: Math.atan2(-14, -22), power: 17, name: 'Village Bounce' },
+  { x: -29, z: 25, dir: Math.atan2(-11, -16), power: 18, name: 'Windmill Bounce' },
+  { x: -50, z: -4, dir: Math.atan2(-24, -10), power: 18, name: 'Lakeshore Bounce' },
+  { x: 60, z: -38, dir: Math.atan2(18, -18), power: 20, name: 'Starspire Bounce' },
+  { x: 54, z: 50, dir: Math.atan2(12, 10), power: 17, name: 'Mistwood Bounce' },
+  { x: 87, z: 57, dir: Math.atan2(17, 9), power: 19, name: 'Terrace Bounce' },
+  { x: -88, z: -82, dir: Math.atan2(-10, -14), power: 18, name: 'Lighthouse Bounce' },
+].map((p) => ({ ...p, cool: 0, squash: 0 }));
+const BOOST_STRIPS = [
+  { x: 0, z: 20, dir: Math.PI, name: 'Village Straight' },        // north road
+  { x: -22, z: 2, dir: Math.atan2(-1, -0.35), name: 'Windmill Run' },
+  { x: 40, z: 55, dir: Math.atan2(1, 0.25), name: 'Mistwood Straight' },
+  { x: 54, z: -28, dir: Math.atan2(0.8, -1), name: 'Starspire Climb' },
+  { x: 79, z: 53, dir: Math.atan2(1, 0.35), name: 'Terrace Switchback' },
+  { x: -14, z: -52, dir: Math.atan2(0.35, -1), name: 'Bay Road' },
+].map((p) => ({ ...p, cool: 0, flash: 0 }));
+const BOOST_RINGS = [
+  { x: -64, z: -14, lift: 15, yaw: 0.5, name: 'Lake Ring' },
+  { x: -40, z: 0, lift: 24, yaw: 0.2, name: 'Windmill Ring' },
+  { x: 68, z: -46, lift: 20, yaw: -0.6, name: 'Starspire Ring' },
+  { x: 95, z: 59, lift: 18, yaw: 1.1, name: 'Terrace Ring' },
+  { x: 8, z: -84, lift: 22, yaw: 0, name: 'Bay Ring' },
+].map((p) => ({ ...p, cool: 0, flash: 0 }));
+
+function launchFromPad(pad) {
+  const gy = groundHeight(pad.x, pad.z);
+  pad.cool = 0.9;
+  pad.squash = 1;
+  state.padLaunches++;
+  const dx = Math.sin(pad.dir);
+  const dz = Math.cos(pad.dir);
+  spawnParticles(pad.x, gy + 1.4, pad.z, 34, hex(0xffd9a0),
+    { speed: 3.6, up: 3.4, life: 0.9, gravity: -2, size: 0.6 });
+  spawnParticles(pad.x, gy + 0.4, pad.z, 22, hex(0x7fe3e0),
+    { speed: 5, up: 0.8, life: 0.6, gravity: -1, size: 0.55 });
+  sound.padBounce(pad.power >= 19);
+  camera.shake = Math.max(camera.shake, 0.3);
+  if (roverState.active) {
+    roverState.velY = pad.power * 0.82;
+    roverState.grounded = false;
+    roverState.airTime = 0;
+    roverState.suspVel += 3.2;
+    roverState.speed = clamp(roverState.speed + 7, -9, 40);
+    roverState.heading = angleDamp(roverState.heading, pad.dir, 2.2, 0.12);
+    awardCombo(70, 'ROVER BOUNCE');
+    toast(`🍄 ${pad.name}! Rover airborne — steer the landing!`, 3.2);
+  } else {
+    player.velY = pad.power;
+    player.grounded = false;
+    player.airTime = 0;
+    player.padAir = true;
+    player.gliding = false;
+    player.impulseX = dx * 8.5;
+    player.impulseZ = dz * 8.5;
+    player.heading = pad.dir;
+    player.squash = -0.5;
+    awardCombo(60, 'BOUNCE!');
+    toast(`🍄 ${pad.name}! Hold Space at the top to glide.`, 3.2);
+  }
+  wakeHud();
+}
+
+function updateToys(dt) {
+  const focus = focusPos();
+  for (const pad of JUMP_PADS) {
+    pad.cool = Math.max(0, pad.cool - dt);
+    pad.squash = Math.max(0, pad.squash - dt * 3.2);
+    if (pad.cool > 0) continue;
+    const gy = groundHeight(pad.x, pad.z);
+    const d = dist2d(focus[0], focus[2], pad.x, pad.z);
+    const feet = roverState.active ? focus[1] : player.pos[1];
+    const falling = roverState.active ? roverState.velY <= 2 : player.velY <= 3;
+    if (d < 2.3 && feet < gy + 2.1 && feet > gy - 1.5 && falling) launchFromPad(pad);
+  }
+  for (const strip of BOOST_STRIPS) {
+    strip.cool = Math.max(0, strip.cool - dt);
+    strip.flash = Math.max(0, strip.flash - dt * 2.4);
+    if (strip.cool > 0) continue;
+    const gy = groundHeight(strip.x, strip.z);
+    // local coords: along / across the strip
+    const dx = focus[0] - strip.x;
+    const dz = focus[2] - strip.z;
+    const along = dx * Math.sin(strip.dir) + dz * Math.cos(strip.dir);
+    const across = dx * Math.cos(strip.dir) - dz * Math.sin(strip.dir);
+    if (Math.abs(along) < 3.4 && Math.abs(across) < 2.1 && focus[1] < gy + 2.4) {
+      strip.cool = 1.4;
+      strip.flash = 1;
+      state.boostHits++;
+      sound.boostStrip();
+      camera.shake = Math.max(camera.shake, 0.32);
+      spawnParticles(strip.x, gy + 0.8, strip.z, 30, hex(0x57c8e8),
+        { speed: 2, up: 1.6, life: 0.55, gravity: 0, size: 0.6,
+          vx: Math.sin(strip.dir) * 7, vz: Math.cos(strip.dir) * 7 });
+      if (roverState.active) {
+        roverState.turboTimer = Math.max(roverState.turboTimer, 1.25);
+        roverState.speed = clamp(roverState.speed + 11, -9, 43);
+        roverState.nitro = Math.min(1, roverState.nitro + 0.3);
+        awardCombo(65, 'BOOST STRIP');
+        toast(`⚡ ${strip.name} — turbo! Nitro refilled.`, 2.8);
+      } else {
+        player.impulseX = Math.sin(strip.dir) * 15;
+        player.impulseZ = Math.cos(strip.dir) * 15;
+        player.heading = strip.dir;
+        player.speed2d = Math.max(player.speed2d, 11);
+        awardCombo(55, 'BOOST!');
+        toast(`⚡ ${strip.name} — whoosh!`, 2.8);
+      }
+      wakeHud();
+    }
+  }
+  for (const ring of BOOST_RINGS) {
+    ring.cool = Math.max(0, ring.cool - dt);
+    ring.flash = Math.max(0, ring.flash - dt * 2);
+    if (ring.cool > 0 || roverState.active) continue;
+    const ry = groundHeight(ring.x, ring.z) + ring.lift;
+    const d = Math.hypot(player.pos[0] - ring.x, player.pos[1] + 1 - ry, player.pos[2] - ring.z);
+    if (d < 3.6 && !player.grounded) {
+      ring.cool = 2.5;
+      ring.flash = 1;
+      state.ringHits++;
+      sound.boostRing();
+      player.gliding = true;
+      player.glideSpeed = clamp(player.glideSpeed + 9, 14, 30);
+      player.velY = Math.max(player.velY, 3.5);
+      camera.shake = Math.max(camera.shake, 0.22);
+      spawnParticles(ring.x, ry, ring.z, 40, PALETTE.gold,
+        { speed: 4.4, up: 1.2, life: 0.9, gravity: -1, size: 0.6 });
+      awardCombo(85, 'BOOST RING');
+      toast(`◎ ${ring.name} threaded — glider surges!`, 3);
+      wakeHud();
+    }
+  }
+}
+
+function drawToys(env) {
+  for (const pad of JUMP_PADS) {
+    const gy = groundHeight(pad.x, pad.z);
+    const sq = pad.squash;
+    const bob = 1 + Math.sin(state.time * 2.6 + pad.x) * 0.045;
+    renderer.draw(PAD_MESH, composeMatrix([pad.x, gy, pad.z], pad.dir, 0, 0,
+      [bob + sq * 0.35, bob - sq * 0.45, bob + sq * 0.35]));
+    drawShadow(pad.x, pad.z, 2.3, 0);
+    if (rng() < 0.06) { // drifting spores so pads read from afar
+      spawnParticles(pad.x, gy + 2.3, pad.z, 1, hex(0xffd9a0),
+        { speed: 0.5, up: 1.1, life: 1.6, gravity: 0.3, size: 0.42 });
+    }
+  }
+  for (const strip of BOOST_STRIPS) {
+    const gy = groundHeight(strip.x, strip.z);
+    const pulse = 1 + strip.flash * 0.16 + Math.sin(state.time * 4 + strip.x) * 0.015;
+    renderer.draw(STRIP_MESH, composeMatrix([strip.x, gy + 0.05, strip.z],
+      strip.dir, 0, 0, [pulse, 1, pulse]),
+      strip.flash > 0 ? { alpha: 0.75 + strip.flash * 0.25 } : {});
+  }
+  for (const ring of BOOST_RINGS) {
+    const ry = groundHeight(ring.x, ring.z) + ring.lift
+      + Math.sin(state.time * 1.3 + ring.x) * 0.5;
+    const sc = 1 + ring.flash * 0.3 + Math.sin(state.time * 2.2 + ring.z) * 0.05;
+    renderer.draw(RING_MESH, composeMatrix([ring.x, ry, ring.z],
+      ring.yaw + Math.sin(state.time * 0.6 + ring.x) * 0.14, 0, 0, sc),
+      { alpha: 0.92, doubleSide: true });
+  }
+  void env;
 }
 
 
@@ -1891,13 +2293,18 @@ function render(env) {
     drawShadow(bx, bz, 3.2, by - groundHeight(bx, bz));
   }
 
-  // Moonshards glow after dark, ringed by drifting firefly motes.
+  // Moonshards glow after dark. Round3: non-current shards sit small and
+  // dim (sleeping), only the attuned one is big and bright — order reads
+  // from across the valley, not just from the pillar.
   if (env.night > 0.4) {
+    const attuned = attunedMoonIndex();
     MOONSHARDS.forEach((s, i) => {
       if (state.moonTaken.has(i)) return;
       const sy = groundHeight(s.x, s.z) + s.lift + Math.sin(state.time * 1.7 + i * 2.1) * 0.25;
-      renderer.draw(moonshardGl, composeMatrix([s.x, sy, s.z], -state.time * 1.6 + i, 0, 0),
-        { alpha: clamp((env.night - 0.4) / 0.3, 0, 1) });
+      const isNext = i === attuned;
+      renderer.draw(moonshardGl, composeMatrix([s.x, sy, s.z], -state.time * 1.6 + i, 0, 0,
+        isNext ? 1.15 : 0.62),
+        { alpha: clamp((env.night - 0.4) / 0.3, 0, 1) * (isNext ? 1 : 0.5) });
     });
   }
 
@@ -1929,6 +2336,7 @@ function render(env) {
   }
 
   drawRound2(env);
+  drawToys(env);
   drawRover();
   drawPlayer();
   renderer.drawPoints(particleBuffer());
@@ -2016,12 +2424,39 @@ function updateHud(dt, env) {
       : player.gliding ? 'GLIDING' : '';
   }
 
+  // Round3 song guide: order pips, next target + distance + arrow, chain bar.
+  const attuned = attunedMoonIndex();
+  const showSong = env.night > 0.45 && attuned >= 0;
+  el.songCard.classList.toggle('show', showSong);
+  if (showSong) {
+    const ns = MOONSHARDS[attuned];
+    const nd = Math.round(dist2d(focus[0], focus[2], ns.x, ns.z));
+    el.songTitle.innerHTML =
+      `♪ Song ${state.moonTaken.size}/8 · next <span class="next">#${moonOrderPos(attuned)} ` +
+      `${MOON_NAMES[attuned]}</span> · ${nd} m ${dirArrow(ns.x, ns.z)}` +
+      (state.resonance > 0 ? ` · resonance ×${state.resonance}` : '');
+    [...el.songPips.children].forEach((pip, idx) => {
+      const shardI = MOON_ORDER[idx];
+      pip.className = 'songPip' + (state.moonTaken.has(shardI) ? ' done'
+        : shardI === attuned ? ' now' : '');
+    });
+    const window = MOON_PHASES[state.moonPhase].window;
+    el.songChainFill.style.width =
+      `${Math.round(clamp(state.resonanceTimer / window, 0, 1) * 100)}%`;
+    el.songHint.textContent = state.resonance > 0
+      ? 'Chain alive — reach the glowing shard before the bar empties!'
+      : 'Only the glowing shard collects · touching others is safe';
+  }
+  el.fpsPill.textContent =
+    `${Math.round(state.fps)} FPS · ${PERF_TIERS[state.perfTier].name}`;
+
   drawMap(el.minimap, minimapBase, false);
   if (state.mapOpen) drawMap(el.bigmap, bigmapBase, true);
 
   if (state.perfOpen) {
     el.perf.innerHTML =
       `FPS ${state.fps.toFixed(0)} · frame ${state.frameMs.toFixed(1)} ms<br>` +
+      `tier ${PERF_TIERS[state.perfTier].name} (O) · volume ${Math.round(sound.volume * 100)}%${sound.enabled ? '' : ' muted'}<br>` +
       `particles ${particles.length} · static verts ${staticMesh.count}`;
   }
   if (state.debugOpen) {
@@ -2121,6 +2556,7 @@ function frame(stamp) {
     }
     updateParticles(dt);
     updateRound2(dt, environmentAt(state.timeOfDay));
+    updateToys(dt);
     ambientWorld(dt, environmentAt(state.timeOfDay));
     if (!welcomeShown && state.time > 0.6) {
       welcomeShown = true;
@@ -2162,11 +2598,32 @@ window.__dawnwind = {
   },
   moonState() { return { taken: state.moonTaken.size, nightTask: state.nightTask }; },
   resonanceState() {
+    const attuned = attunedMoonIndex();
     return { resonance: state.resonance, timer: state.resonanceTimer,
-      attuned: attunedMoonIndex(), moonPhase: state.moonPhase,
+      attuned, attunedPos: attuned >= 0 ? moonOrderPos(attuned) : -1,
+      attunedName: attuned >= 0 ? MOON_NAMES[attuned] : null,
+      taken: state.moonTaken.size, wrongHits: state.wrongShardHits,
+      songVisible: el.songCard.classList.contains('show'),
+      songTitle: el.songTitle.textContent,
+      moonPhase: state.moonPhase,
       phaseName: MOON_PHASES[state.moonPhase].name, timeOfDay: state.timeOfDay,
       shifting: Boolean(state.timeShift) };
   },
+  moonShardPos(i) { const s = MOONSHARDS[i]; return [s.x, groundHeight(s.x, s.z) + s.lift, s.z]; },
+  toyState() {
+    return { pads: state.padLaunches, boosts: state.boostHits, rings: state.ringHits,
+      padList: JUMP_PADS.map((p) => [p.x, p.z]), stripList: BOOST_STRIPS.map((p) => [p.x, p.z, p.dir]),
+      ringList: BOOST_RINGS.map((p) => [p.x, groundHeight(p.x, p.z) + p.lift, p.z]) };
+  },
+  settingsState() {
+    return { volume: sound.volume, enabled: sound.enabled,
+      muteLabel: el.muteBtn.textContent, slider: Number(el.volSlider.value),
+      perfTier: PERF_TIERS[state.perfTier].name, fps: Math.round(state.fps),
+      fpsLabel: el.fpsPill.textContent, dprCap: renderer.pixelRatioCap };
+  },
+  setVolume(v) { sound.unlock(); sound.setVolume(v); syncSettingsUi(); return sound.volume; },
+  toggleMute() { sound.unlock(); const on = sound.toggle(); syncSettingsUi(); return on; },
+  cyclePerf() { cyclePerfTier(); return PERF_TIERS[state.perfTier].name; },
   turnDial(i = 0) { turnMoondial(DIALS[i]); },
   setMoonPhase(i) { state.moonPhase = i % MOON_PHASES.length; },
   talk(i = 0) { talkTo(VILLAGERS[i]); return VILLAGERS[i].name; },
@@ -2180,7 +2637,8 @@ window.__dawnwind = {
     sound.unlock();
     ['resonance','moonProximity','dialTurn','dialogue','choice','windmillCreak',
      'foghorn','balloonBell','honk','crateThud','crystalChime','shootingStar',
-     'auroraHum','endingChord','cricket','owl','villageMurmur']
+     'auroraHum','endingChord','cricket','owl','villageMurmur',
+     'wrongShard','padBounce','boostStrip','boostRing','landRing']
       .forEach((m) => sound[m](1));
     sound.updateAmbient(99, false, { nearVillage: true, aurora: true });
     return Boolean(sound.ctx);

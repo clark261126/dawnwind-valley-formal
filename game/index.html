@@ -91,7 +91,7 @@
   #raceGate { font-size: 12.5px; font-weight: 700; color: var(--teal); }
 
   #toast {
-    position: absolute; top: 12.5%; left: 50%; transform: translate(-50%, -8px);
+    position: absolute; top: 152px; left: 50%; transform: translate(-50%, -8px);
     background: rgba(23, 48, 60, 0.82); color: #fff7e8; font-size: 15px; font-weight: 700;
     padding: 9px 20px; border-radius: 12px; opacity: 0; transition: all 0.3s;
     max-width: 78vw; text-align: center; line-height: 1.4;
@@ -165,6 +165,49 @@
   body.hud-idle #questCard { opacity: 0.28; transform: translateY(14px) scale(0.94); transform-origin: bottom left; }
   body.hud-idle #compass { opacity: 0.45; }
   #compass { transition: opacity 0.9s ease; }
+  /* round3: resonance song guide — order, next target, distance, arrow */
+  #songCard {
+    position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
+    display: none; text-align: center; padding: 6px 18px 8px; min-width: 300px;
+  }
+  #songCard.show { display: block; }
+  #songTitle { font-size: 15px; font-weight: 900; letter-spacing: 0.3px; }
+  #songTitle .next { color: var(--teal); }
+  body.night #songTitle .next { color: #7fe3e0; }
+  #songPips { display: flex; gap: 5px; justify-content: center; margin-top: 5px; }
+  .songPip {
+    width: 24px; height: 24px; border-radius: 50%; font-size: 12.5px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(23,48,60,0.14); color: rgba(23,48,60,0.55);
+  }
+  body.night .songPip { background: rgba(232,238,248,0.16); color: rgba(232,238,248,0.6); }
+  .songPip.done { background: var(--teal); color: #fff; }
+  .songPip.now {
+    background: var(--gold); color: #17303c; transform: scale(1.22);
+    box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8);
+  }
+  #songChainBar { height: 6px; border-radius: 3px; background: rgba(23,48,60,0.18); margin-top: 6px; overflow: hidden; }
+  #songChainFill { height: 100%; width: 0%; background: linear-gradient(90deg,#2e8c8c,#7fe3e0); border-radius: 3px; }
+  #songHint { font-size: 12px; font-weight: 700; opacity: 0.75; margin-top: 4px; }
+  body.hud-idle #songCard { opacity: 0.55; }
+  #songCard { transition: opacity 0.9s ease; }
+  /* round3: settings (mute/volume/perf) + always-visible FPS pill */
+  #settingsCard {
+    position: absolute; top: 148px; right: 12px; display: flex; align-items: center;
+    gap: 7px; padding: 6px 10px; pointer-events: auto; font-size: 13px; font-weight: 800;
+  }
+  #settingsCard button {
+    font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 3px 10px;
+    background: rgba(23,48,60,0.12); color: inherit; font-weight: 900;
+  }
+  body.night #settingsCard button { background: rgba(232,238,248,0.18); }
+  #volSlider { width: 84px; accent-color: var(--teal); cursor: pointer; }
+  #fpsPill {
+    position: absolute; left: 12px; top: 118px; padding: 4px 12px; font-size: 12.5px;
+    font-weight: 900; font-variant-numeric: tabular-nums; pointer-events: auto; cursor: pointer;
+  }
+  body.hud-idle #settingsCard, body.hud-idle #fpsPill { opacity: 0.35; }
+  #settingsCard, #fpsPill { transition: opacity 0.9s ease; }
   #vignette {
     position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%);
@@ -209,6 +252,20 @@
 
   <div id="comboPill">COMBO ×2</div>
 
+  <div id="songCard" class="card">
+    <div id="songTitle">♪ Moonshard song</div>
+    <div id="songPips"></div>
+    <div id="songChainBar"><div id="songChainFill"></div></div>
+    <div id="songHint">Follow the light pillar — only the glowing shard collects</div>
+  </div>
+
+  <div id="settingsCard" class="card">
+    <button id="muteBtn" title="Mute / unmute (V)">🔊</button>
+    <input id="volSlider" type="range" min="0" max="100" value="80" title="Volume ( [ ] )">
+    <button id="perfBtn" title="Performance tier (O)">⚙ Balanced</button>
+  </div>
+  <div id="fpsPill" class="card" title="FPS · click to change performance tier (O)">60 FPS</div>
+
   <div id="raceCard" class="card">
     <div id="raceTime">0:00.0</div>
     <div id="raceGate">Gate 1 / 8</div>
@@ -246,8 +303,8 @@
         <div><b>C</b> aerial camera</div>
         <div><b>M</b> full map</div>
         <div><b>U</b> hide HUD</div>
-        <div><b>V</b> sound on/off</div>
-        <div><b>P</b> performance</div>
+        <div><b>V</b> mute · <b>[ ]</b> volume</div>
+        <div><b>P</b> performance · <b>O</b> perf tier</div>
         <div><b>B</b> debug</div>
         <div><b>Esc</b> pause / close</div>
         <div><b>H</b> this help</div>
@@ -256,11 +313,20 @@
       fireflies, and watch the lighthouse beam: it leans toward the nearest
       moonshard still sleeping. Elder Rowan has a night task for collectors.</p>
       <p>Moonshards sing in sequence: the <b>attuned</b> shard pulses under a
-      light pillar and pings faster as you near it. Gather it, then the next
-      before the song fades, to build a <b>resonance</b> chain. Four shards
-      wake the aurora. Turn a <b>Moondial</b> (village plaza, Starspire) with
-      E to flow time to dawn, noon, dusk or night — each full turn advances
-      the moon phase, and a full moon makes resonance last longer.</p>
+      light pillar and pings faster as you near it. The <b>song card</b> up top
+      always shows the order 1–8, which shard is next, how far it is and which
+      way to head. Touching a shard out of order is safe — it just hums
+      “not yet”, tells you which one the song needs, and your chain survives.
+      Gather the glowing one, then the next before the song fades, to build a
+      <b>resonance</b> chain. Four shards wake the aurora. Turn a
+      <b>Moondial</b> (village plaza, Starspire) with E to flow time to dawn,
+      noon, dusk or night — each full turn advances the moon phase, and a
+      full moon makes resonance last longer.</p>
+      <p>New valley toys: red <b>bounce mushrooms</b> launch you (and the
+      rover!) skyward — hold Space at the top to glide. Gold <b>boost strips</b>
+      on the roads fling you forward, and floating <b>boost rings</b> reward a
+      glider who threads them. Sound and performance live top-right:
+      mute, volume slider, FPS and a High / Balanced / Performance tier.</p>
       <p>The valley is alive: talk to villagers (E, then 1/2), spin the
       windmill, sound the foghorn, ring the balloon bell and the Mirror
       Crystal, topple crates, honk with F. The HUD fades away when nothing

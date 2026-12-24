@@ -5,6 +5,9 @@ export class SoundKit {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this.volume = 0.8; // round3: adjustable master volume (0..1)
+    try { const v = Number(localStorage.getItem('dawnwind-volume'));
+      if (v > 0 && v <= 1) this.volume = v; } catch (e) { /* offline/private */ }
     this.master = null;
     this.engineOsc = null;
     this.engineGain = null;
@@ -22,15 +25,26 @@ export class SoundKit {
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
-    this.master.gain.value = 0.5;
+    this.master.gain.value = this.enabled ? this.volume * 0.625 : 0;
     this.master.connect(this.ctx.destination);
     this.startWind();
   }
 
+  applyGain() {
+    if (this.master) this.master.gain.value = this.enabled ? this.volume * 0.625 : 0;
+  }
   toggle() {
     this.enabled = !this.enabled;
-    if (this.master) this.master.gain.value = this.enabled ? 0.5 : 0;
+    this.applyGain();
     return this.enabled;
+  }
+  // round3: volume slider / [ ] keys. Unmutes when raised above zero.
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.volume > 0) this.enabled = true;
+    this.applyGain();
+    try { localStorage.setItem('dawnwind-volume', String(this.volume)); } catch (e) { /* ignore */ }
+    return this.volume;
   }
 
   tone(freq, dur, type = 'sine', vol = 0.2, slideTo = null, delay = 0) {
@@ -217,6 +231,27 @@ export class SoundKit {
   }
   owl() { this.tone(392, 0.28, 'sine', 0.06, 349); this.tone(392, 0.4, 'sine', 0.055, 330, 0.38); }
   villageMurmur() { this.noiseBurst(0.8, 0.025, 500); this.tone(300 + Math.random() * 200, 0.2, 'triangle', 0.02); }
+
+  // ---- round3: resonance anti-error + physics toys ----
+  wrongShard() { // dull two-note 'not yet', clearly unlike the chime
+    this.tone(196, 0.22, 'triangle', 0.14, 174);
+    this.tone(147, 0.3, 'triangle', 0.12, 131, 0.13);
+    this.noiseBurst(0.12, 0.05, 500);
+  }
+  padBounce(big = false) { // springy boing, pitch rises with launch
+    this.tone(big ? 180 : 240, 0.42, 'sine', 0.2, big ? 880 : 720);
+    this.tone(big ? 360 : 480, 0.3, 'triangle', 0.08, big ? 1320 : 1080, 0.05);
+    this.noiseBurst(0.18, 0.07, 1400);
+  }
+  boostStrip() {
+    this.noiseBurst(0.5, 0.18, 2600);
+    this.tone(320, 0.45, 'sawtooth', 0.07, 1040);
+  }
+  boostRing() {
+    [784, 1046.5, 1568].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.12, null, i * 0.06));
+    this.noiseBurst(0.35, 0.1, 3200);
+  }
+  landRing() { this.noiseBurst(0.16, 0.12, 700); this.tone(262, 0.25, 'triangle', 0.1, 392); }
 
   updateAmbient(dt, isDay, opts = {}) {
     if (!this.ctx || !this.enabled) return;
