@@ -134,7 +134,6 @@ const state = {
   hudHidden: false,
   aerial: false,
   perfOpen: false,
-  diagOpen: false,
   score: 0,
   questIndex: 0,
   shardsTaken: new Set(),
@@ -151,7 +150,6 @@ const state = {
   resonance: 0,
   resonanceTimer: 0,
   timeShift: null,
-  fps: 60,
   frameMs: 16,
   perfTier: 1, // round3: 0 High, 1 Balanced, 2 Performance
   wrongShardHits: 0,
@@ -424,7 +422,6 @@ const el = {
   songPips: $('songPips'),
   muteBtn: $('muteBtn'),
   flash: $('flash'),
-  diag: $('diagCard'),
   runPill: $('runPill'),
   styleRank: $('styleRank'),
   styleRow: $('styleRow'),
@@ -778,10 +775,6 @@ window.addEventListener('keydown', (e) => {
       state.perfOpen = !state.perfOpen;
       el.perf.classList.toggle('show', state.perfOpen);
       break;
-    case 'KeyB':
-      state.diagOpen = !state.diagOpen;
-      el.diag.classList.toggle('show', state.diagOpen);
-      break;
     case 'KeyN':
       startEncore();
       break;
@@ -905,7 +898,6 @@ function sampleFrame(rawMs, dt) {
     state.frameMs = median;
     state.frameP95 = sorted[Math.floor(sorted.length * 0.95)];
     state.fpsMedian = 1000 / Math.max(median, 0.01);
-    state.fps = state.fpsMedian;
     state.perfCalibrated = true;
     // Auto tier suggestion: sustained low FPS -> suggest (never force,
     // never lose settings). Software GL gets the same honest suggestion.
@@ -3239,13 +3231,6 @@ function updateHud(dt, env) {
       `${renderer.gpuName.slice(0, 72)}<br>${workloadVerdict()}` +
       (state.perfSuggested >= 0
         ? `<br>⚙ Suggested: ${PERF_TIERS[state.perfSuggested].name} tier (press O)` : '');
-  }
-  if (state.diagOpen) {
-    el.diag.textContent =
-      `pos ${focus.map((v) => v.toFixed(1)).join(', ')}\n` +
-      `heading ${(player.heading * 180 / Math.PI).toFixed(0)}° camYaw ${(camera.yaw * 180 / Math.PI).toFixed(0)}°\n` +
-      `quest ${state.questIndex} combo x${state.combo} night ${env.night.toFixed(2)}\n` +
-      `rover ${roverState.active ? roverState.speed.toFixed(1) + ' m/s' : 'parked'} glide ${player.gliding}`;
   }
 }
 

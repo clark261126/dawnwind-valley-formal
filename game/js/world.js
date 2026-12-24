@@ -69,7 +69,6 @@ export const SPAWN = { x: 0, z: 56, yaw: 0.05 }; // plaza edge: hero feet clear,
 
 export const LANDMARKS = [
   {
-    id: 'elder',
     name: 'Elder Rowan',
     place: 'Dawnwind Village',
     x: 2,
@@ -78,7 +77,6 @@ export const LANDMARKS = [
     done: 'Rowan smiles. "The valley wind has chosen you, traveller."',
   },
   {
-    id: 'crystal',
     name: 'Mirror Crystal',
     place: 'Mirror Lake',
     x: LAKE.x,
@@ -87,7 +85,6 @@ export const LANDMARKS = [
     done: 'The crystal hums and shows the whole valley at dawn.',
   },
   {
-    id: 'tower',
     name: 'Starspire Tower',
     place: 'Starspire Hill',
     x: 78,
@@ -96,7 +93,6 @@ export const LANDMARKS = [
     done: 'The beacon flares gold. Ships in the bay will see it tonight.',
   },
   {
-    id: 'runes',
     name: 'Mistwood Runes',
     place: 'Mistwood',
     x: 66,
@@ -105,7 +101,6 @@ export const LANDMARKS = [
     done: 'Old runes glow teal and the mist lifts from the clearing.',
   },
   {
-    id: 'crest',
     name: 'Obsidian Crest',
     place: 'Obsidian Crest',
     x: 30,
@@ -114,7 +109,6 @@ export const LANDMARKS = [
     done: 'Black glass sings in the wind. One last walk home.',
   },
   {
-    id: 'return',
     name: 'Elder Rowan',
     place: 'Dawnwind Village',
     x: 2,

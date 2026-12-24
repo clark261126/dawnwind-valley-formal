@@ -134,11 +134,6 @@
     display: none; font-variant-numeric: tabular-nums; line-height: 1.6; max-width: 520px;
   }
   #perfCard.show { display: block; }
-  #diagCard {
-    position: absolute; left: 16px; top: 252px; font-size: 12px; display: none;
-    font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.55; white-space: pre;
-  }
-  #diagCard.show { display: block; }
 
   body.night .card { background: rgba(16, 28, 46, 0.78); color: #e8eef8; border-color: rgba(180,205,240,0.22); }
   body.night #titleCard, body.night #statsCard, body.night #questCard, body.night #songCard, body.night #settingsCard, body.night #minimapWrap { background: rgba(13, 22, 44, 0.84); color: #eef3ff; }
@@ -152,12 +147,11 @@
   }
   .endingBtns button.alt { background: var(--accent); }
   /* round2 contextual HUD: cards fade/collapse when nothing needs you */
-  #titleCard, #statsCard, #questCard, #minimapWrap { transition: opacity 0.9s ease, transform 0.9s ease; }
+  #titleCard, #statsCard, #questCard, #minimapWrap, #compass, #songCard, #settingsCard, #requestPill { transition: opacity 0.9s ease, transform 0.9s ease; }
   body.hud-idle #titleCard, body.hud-idle #statsCard,
   body.hud-idle #minimapWrap { opacity: 0.16; }
   body.hud-idle #questCard { opacity: 0.28; transform: translateY(14px) scale(0.94); transform-origin: bottom left; }
   body.hud-idle #compass { opacity: 0.45; }
-  #compass { transition: opacity 0.9s ease; }
   /* round3: resonance song guide — order, next target, distance, arrow */
   #songCard {
     position: absolute; top: 42px; left: 50%; transform: translateX(-50%);
@@ -180,7 +174,6 @@
     box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8);
   }
   body.hud-idle #songCard { opacity: 0.55; }
-  #songCard { transition: opacity 0.9s ease; }
   /* round3: settings (mute/volume/perf) + always-visible FPS pill */
   #settingsCard {
     position: absolute; top: 44px; right: 10px; display: flex; align-items: center;
@@ -192,7 +185,6 @@
   }
   body.night #settingsCard button { background: rgba(232,238,248,0.18); }
   body.hud-idle #settingsCard { opacity: 0.35; }
-  #settingsCard { transition: opacity 0.9s ease; }
   /* round5: resonance activation flash + song-card pulse + spawn pitch */
   #flash { position:absolute; inset:0; pointer-events:none; opacity:0;
     background:radial-gradient(ellipse at center, rgba(127,227,224,0.55) 0%, rgba(242,182,60,0.28) 42%, transparent 72%); }
@@ -207,7 +199,6 @@
   }
   body.night #requestPill { color: #f2b63c; }
   body.hud-idle #requestPill { opacity: 0.2; }
-  #requestPill { transition: opacity 0.9s ease; }
   #styleRank { color: var(--accent); font-size: 16px; display: inline-block; }
   #styleRank.bump { animation: styleBump .55s ease-out; }
   @keyframes styleBump { 0% { transform: scale(1.65); } 100% { transform: scale(1); } }
@@ -289,7 +280,6 @@
   <div id="runPill" class="card" style="display:none"></div>
   <div id="requestPill" class="card" style="display:none"></div>
   <div id="perfCard" class="card"></div>
-  <div id="diagCard" class="card"></div>
 
   <div id="helpOverlay" class="overlay">
     <div class="panel">
@@ -312,57 +302,28 @@
         <div><b>U</b> hide HUD</div>
         <div><b>V</b> mute · <b>[ ]</b> volume</div>
         <div><b>P</b> performance · <b>O</b> perf tier</div>
-        <div><b>B</b> diagnostics</div>
         <div><b>N</b> Encore run (new song order + timer)</div>
         <div><b>Esc</b> pause / close</div>
         <div><b>H</b> this help</div>
       </div>
-      <p>At night, eight <b>moonshards</b> wake across the valley — follow the
-      fireflies, and watch the lighthouse beam: it leans toward the nearest
-      moonshard still sleeping. Elder Rowan has a night task for collectors.</p>
-      <p>Moonshards sing in sequence: the <b>attuned</b> shard pulses under a
-      light pillar and pings faster as you near it. The <b>song card</b> up top
-      always shows the order 1–8, which shard is next, how far it is and which
-      way to head. Touching a shard out of order is safe — it just hums
-      “not yet”, tells you which one the song needs, and your chain survives.
-      Gather the glowing one, then the next before the song fades, to build a
-      <b>resonance</b> chain. Four shards wake the aurora. Turn a
-      <b>Moondial</b> (village plaza, Starspire) with E to flow time to dawn,
-      noon, dusk or night — each full turn advances the moon phase, and a
-      full moon makes resonance last longer.</p>
-      <p>New valley toys: red <b>bounce mushrooms</b> launch you (and the
-      rover!) skyward — hold Space at the top to glide. Gold <b>boost strips</b>
-      on the roads fling you forward, and floating <b>boost rings</b> reward a
-      glider who threads them. Sound and performance live top-right:
-      mute, volume slider, FPS and a High / Balanced / Performance tier.</p>
-      <p>The valley is alive: talk to villagers (E, then 1/2), spin the
-      windmill, sound the foghorn, ring the balloon bell and the Mirror
-      Crystal, topple crates, honk with F. The HUD fades away when nothing
-      needs you and wakes the moment something does.</p>
-      <p>Replay: the <b>Daily Song</b> seeds today's moonshard order from your
-      local calendar date — the same order all day, and every fresh session
-      starts as the Daily run. Press <b>N</b> any time for an <b>Encore
-      run</b> — fresh seeded song order, run timer with a saved best, and a
-      rotating modifier (odd runs Swift Song: resonance window ×0.8, +50%
-      moonshard score; even runs Golden Toys: window ×1.15). The reset is
-      total; settings, volume, performance tier and bests survive it.</p>
-      <p><b>Mastery loop:</b> villagers each have a <b>request</b> (talk to
-      them — Mira wants a boosted moonshard collect, Tom a threaded ring,
-      Wren a bounce, Bram a turned Moondial; +250 each). While a resonance
-      chain is alive the <b>song card plans your route</b>: it names the toy
-      with the smallest detour to the attuned shard — use that toy for a
-      <b>+6 s Route Bonus</b> (once per moonshard, gold marker + map ring).
-      Spin the <b>windmill</b> to loose a <b>gust</b> toward your objective
-      and glide with it for free speed; the clock line shows the wind.
-      Combo, resonance, route bonuses and requests feed your <b>Style
-      rank</b> (D→S, top-right once it climbs past D) — tier-ups pay
-      out once per run. The clock line and minimap arrow show the
-      <b>wind</b> (arrow = where it blows relative to your view);
-      breeze streaks drift with it, gust streaks stream. A route the
-      song card names stays named while you follow it.</p>
-      <p>Drifting charges a mini-turbo: release Space after a long slide for a
-      blue-flame boost. Thermals (pale rings) lift your glider. Combos multiply
-      every trick, gate and shard you chain within a few seconds.</p>
+      <p>At night, eight <b>moonshards</b> wake in sequence — follow the
+      fireflies and the song card (order 1–8, next shard, distance, arrow);
+      only the glowing <b>attuned</b> shard collects, others hum “not yet”
+      safely. Chain collects before the song fades to build
+      <b>resonance</b>; four shards wake the aurora. Turn a <b>Moondial</b>
+      (plaza, Starspire) with E to flow time and advance the moon phase.</p>
+      <p>Toys: red <b>bounce mushrooms</b> launch you (hold Space to glide),
+      gold <b>boost strips</b> fling you forward, floating <b>boost rings</b>
+      reward a threaded glider. Talk to villagers (E, then 1/2) — each has a
+      <b>request</b> (+250); while a chain lives the song card names the toy
+      with the smallest detour for a <b>+6 s Route Bonus</b>. Spin the
+      <b>windmill</b> for a gust toward your objective; combo, resonance and
+      requests feed your <b>Style rank</b> (D→S).</p>
+      <p>Replay: the <b>Daily Song</b> seeds today's order from your date.
+      Press <b>N</b> for an <b>Encore run</b> — new seeded order, run timer
+      with saved best, rotating modifier; settings and bests survive.
+      Drifting charges a mini-turbo (release Space after a long slide);
+      thermals lift your glider; combos multiply chained tricks.</p>
       <div class="closeHint">Press H or Esc to close</div>
     </div>
   </div>
