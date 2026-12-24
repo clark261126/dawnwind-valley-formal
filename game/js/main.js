@@ -9,9 +9,9 @@ import {
   composeMatrix, forwardFromYawPitch, dist2d, TAU,
 } from './math.js';
 import {
-  PALETTE, LANDMARKS, THERMALS, GATES, SHARDS, LAKE, VILLAGE, SPAWN, WATER_Y,
+  PALETTE, LANDMARKS, THERMALS, GATES, SHARDS, MOON_SHARDS, LAKE, VILLAGE, SPAWN, WATER_Y,
   groundHeight, buildStaticWorld, playerParts, elderMesh, roverParts,
-  balloonMesh, cloudMesh, shardMesh, mirrorCrystalMesh, gateMesh,
+  balloonMesh, cloudMesh, shardMesh, moonShardMesh, mirrorCrystalMesh, gateMesh,
   windmillBlades, discMesh, beaconBeamMesh,
 } from './world.js';
 import { SoundKit } from './audio.js';
@@ -34,13 +34,14 @@ const rover = roverParts();
 const roverBodyGl = rover.body.build(gl);
 const roverWheelGl = rover.wheel.build(gl);
 const shardGl = shardMesh().build(gl);
+const moonShardGl = moonShardMesh().build(gl);
 const crystalGl = mirrorCrystalMesh().build(gl);
 const gateNextGl = gateMesh(PALETTE.gold, 0.95).build(gl);
 const gateIdleGl = gateMesh(hex(0x3fa8a0), 0.35).build(gl);
 const bladesGl = windmillBlades().build(gl);
 const beamGl = beaconBeamMesh().build(gl);
 const sunGl = discMesh(26, hex(0xffe9a8), 1.6).build(gl);
-const moonGl = discMesh(15, hex(0xe8eef8), 1.1).build(gl);
+const moonGl = discMesh(22, hex(0xe8eef8), 1.1).build(gl);
 const shadowGl = discMesh(1, hex(0x10222e), 0).build(gl);
 const markerGl = (() => {
   const t = new MeshBuilder();
@@ -49,8 +50,10 @@ const markerGl = (() => {
   return t.build(gl);
 })();
 
+// Balloon 1 phase/height tuned so a whole balloon sits in the upper
+// third of the spawn frame, clear of the compass, at load (t = 0).
 const balloons = [
-  { mesh: balloonMesh(hex(0xe0643a), PALETTE.cream).build(gl), cx: -60, cz: -70, r: 55, h: 62, speed: 0.021, phase: 0.4 },
+  { mesh: balloonMesh(hex(0xe0643a), PALETTE.cream).build(gl), cx: -60, cz: -70, r: 55, h: 56, speed: 0.021, phase: -0.78 },
   { mesh: balloonMesh(hex(0x3a8a8c), hex(0xf2c14e)).build(gl), cx: 55, cz: -20, r: 70, h: 74, speed: -0.016, phase: 2.4 },
   { mesh: balloonMesh(hex(0x9a5fc0), PALETTE.cream).build(gl), cx: 0, cz: 60, r: 85, h: 84, speed: 0.012, phase: 4.4 },
 ];
@@ -125,6 +128,11 @@ const state = {
   score: 0,
   questIndex: 0,
   shardsTaken: new Set(),
+  moonTaken: new Set(),
+  nightAmt: 0,
+  ended: false,
+  endOpen: false,
+  completions: 0,
   shardChain: 0,
   combo: 0,
   comboTimer: 0,
@@ -177,10 +185,13 @@ const race = {
   best: Number(localStorage.getItem('dawnwind-best') || 0),
 };
 
+// Spawn framing: yaw ~north so lighthouse (NW), bay (N) and snow peak
+// (NE) share the first frame; gentler pitch lifts the horizon and cuts
+// the empty foreground slope; slightly longer distance for depth.
 const camera = {
-  yaw: 0.35,
-  pitch: -0.3,
-  dist: 11.5,
+  yaw: 0.02,
+  pitch: -0.14,
+  dist: 14,
   fov: 1.02,
   shake: 0,
   pos: [0, 20, 80],
@@ -292,13 +303,15 @@ function environmentAt(t) {
   return {
     skyTop: mix(a[1], b[1]),
     fogColor: mix(a[2], b[2]),
-    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.58),
-    skyAmbient: scaleRgb(mix(a[4], b[4]), 0.62),
-    groundAmbient: scaleRgb(mix(a[5], b[5]), 0.62),
+    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.64),
+    skyAmbient: scaleRgb(mix(a[4], b[4]), 0.55),
+    groundAmbient: scaleRgb(mix(a[5], b[5]), 0.55),
     sunDir,
     elevation,
     night,
-    fogDensity: lerp(0.0016, 0.0026, night),
+    // Stronger aerial perspective: distant layers pale toward the
+    // horizon colour instead of competing with the foreground.
+    fogDensity: lerp(0.00205, 0.0029, night),
   };
 }
 
@@ -336,6 +349,7 @@ const el = {
   place: $('placeName'),
   clock: $('clockLine'),
   shards: $('shardCount'),
+  moon: $('moonCount'),
   landmarks: $('landmarkCount'),
   score: $('scoreVal'),
   mode: $('modePill'),
@@ -357,6 +371,8 @@ const el = {
   debug: $('debugCard'),
   minimap: $('minimap'),
   bigmap: $('bigmap'),
+  endOverlay: $('endOverlay'),
+  endStats: $('endStats'),
 };
 
 {
@@ -370,6 +386,72 @@ const el = {
   el.compassStrip.innerHTML = html;
   el.questPips.innerHTML = LANDMARKS.map(() => '<div class="pip"></div>').join('');
 }
+
+// ------------------------------------------------------------- endgame
+
+function valleyComplete() {
+  return state.questIndex >= LANDMARKS.length
+    && state.shardsTaken.size >= SHARDS.length
+    && state.moonTaken.size >= MOON_SHARDS.length;
+}
+
+function remainingSummary() {
+  const parts = [];
+  if (state.questIndex < LANDMARKS.length) parts.push('the quest chain');
+  const shardsLeft = SHARDS.length - state.shardsTaken.size;
+  if (shardsLeft > 0) parts.push(`${shardsLeft} star shard${shardsLeft === 1 ? '' : 's'}`);
+  const moonLeft = MOON_SHARDS.length - state.moonTaken.size;
+  if (moonLeft > 0) parts.push(`${moonLeft} moon shard${moonLeft === 1 ? '' : 's'} (night)`);
+  return parts.join(' · ');
+}
+
+function checkEndgame() {
+  if (state.ended || !valleyComplete()) return;
+  state.ended = true;
+  state.completions++;
+  state.score += 1500;
+  sound.raceFinish();
+  const focus = focusPos();
+  for (let i = 0; i < 5; i++) {
+    spawnParticles(
+      focus[0] + (rng() - 0.5) * 14, focus[1] + 5 + rng() * 4,
+      focus[2] + (rng() - 0.5) * 14,
+      42, [PALETTE.gold, hex(0x8fd4e8), hex(0xf26d9d)][i % 3],
+      { speed: 4.2, up: 3.4, life: 1.5, size: 0.7 },
+    );
+  }
+  el.endStats.innerHTML =
+    `◆ ${state.score} pts · Day ${state.day}` +
+    (race.best ? `<br>Grand Prix best ${formatTime(race.best)}` : '') +
+    (state.completions > 1 ? `<br>Valley completed ×${state.completions}` : '');
+  state.endOpen = true;
+  el.endOverlay.classList.add('show');
+}
+
+function closeEndgame() {
+  state.endOpen = false;
+  el.endOverlay.classList.remove('show');
+}
+
+function newGamePlus() {
+  closeEndgame();
+  state.questIndex = 0;
+  state.shardsTaken.clear();
+  state.moonTaken.clear();
+  state.ended = false;
+  toast('New Game+ — the valley wind rises again. Elder Rowan is waiting.', 5);
+  sound.questDone();
+}
+
+$('endContinue').addEventListener('click', () => {
+  closeEndgame();
+  toast('Free roam, champion. The Grand Prix gates still call (G).', 4);
+});
+$('endRace').addEventListener('click', () => {
+  closeEndgame();
+  if (!race.active) toggleRace();
+});
+$('endNewGame').addEventListener('click', newGamePlus);
 
 function toast(message, seconds = 3.6) {
   el.toast.textContent = message;
@@ -406,6 +488,7 @@ const REGIONS = [
   { name: 'Lighthouse Point', x: -98, z: -96, r: 34 },
   { name: 'The Bay', x: -30, z: -140, r: 60 },
   { name: 'Snowpeak', x: 118, z: -118, r: 55 },
+  { name: 'Moonfall Terrace', x: -128, z: -52, r: 30 },
 ];
 
 function placeNameAt(x, z) {
@@ -465,6 +548,17 @@ function drawMap(canvasEl, base, labelled) {
     ctx.arc(px, py, labelled ? 3.4 : 2.2, 0, TAU);
     ctx.fill();
   });
+  // moon shards only show on the map after dark
+  if (state.nightAmt > 0.4) {
+    ctx.fillStyle = '#bfe8ff';
+    MOON_SHARDS.forEach((s, i) => {
+      if (state.moonTaken.has(i)) return;
+      const [px, py] = toPx(s.x, s.z);
+      ctx.beginPath();
+      ctx.arc(px, py, labelled ? 3.2 : 2.1, 0, TAU);
+      ctx.fill();
+    });
+  }
   // gates during a race
   if (race.active) {
     GATES.forEach((g, i) => {
@@ -591,7 +685,9 @@ window.addEventListener('keydown', (e) => {
       break;
     }
     case 'Escape':
-      if (state.helpOpen || state.mapOpen) {
+      if (state.endOpen) {
+        closeEndgame();
+      } else if (state.helpOpen || state.mapOpen) {
         state.helpOpen = false;
         state.mapOpen = false;
         $('helpOverlay').classList.remove('show');
@@ -737,7 +833,11 @@ function completeQuestStep() {
   state.questIndex = Math.min(state.questIndex + 1, LANDMARKS.length);
   if (state.questIndex >= LANDMARKS.length) {
     state.score += 1000;
+    if (!valleyComplete()) {
+      toast(`Quest chain complete! Still to gather: ${remainingSummary()}.`, 6);
+    }
   }
+  checkEndgame();
 }
 
 function updatePlayer(dt) {
@@ -1015,6 +1115,29 @@ function updatePickupsAndQuests(dt) {
       if (n === 8) { toast('8 shards! Your glider catches lighter air.'); }
       if (n === 12) toast('★ All 12 star shards! The valley sparkles for you.', 5);
       if (n === 4) roverState.nitro = 1;
+      checkEndgame();
+    }
+  });
+
+  // Moon shards wake only after dark; by day they sleep untouchable.
+  let sleepingMoonNear = false;
+  MOON_SHARDS.forEach((s, i) => {
+    if (state.moonTaken.has(i)) return;
+    const sy = groundHeight(s.x, s.z) + s.lift;
+    const d = Math.hypot(focus[0] - s.x, focusY - sy, focus[2] - s.z);
+    if (state.nightAmt > 0.55 && d < 2.8) {
+      state.moonTaken.add(i);
+      sound.shard(state.moonTaken.size + 2);
+      spawnParticles(s.x, sy, s.z, 36, hex(0xbfe8ff),
+        { speed: 2.6, up: 3.2, life: 1.1, size: 0.6 });
+      awardCombo(150, 'MOON SHARD');
+      const n = state.moonTaken.size;
+      if (n === 1) toast('☾ A moon shard! Seven more wake across the night valley.', 5);
+      if (n === 4) toast('☾ Half the moon gathered. The lighthouse beam guides you on.', 5);
+      if (n === MOON_SHARDS.length) toast('☾ All 8 moon shards! Night belongs to you.', 5);
+      checkEndgame();
+    } else if (state.nightAmt <= 0.55 && d < 5) {
+      sleepingMoonNear = true;
     }
   });
 
@@ -1044,6 +1167,9 @@ function updatePickupsAndQuests(dt) {
     } else if (d < 7.5 && roverState.active) {
       prompt = 'Hop out (<b>R</b>) to interact';
     }
+  }
+  if (!prompt && sleepingMoonNear) {
+    prompt = '☾ A moon shard sleeps here — return after dark (<b>T</b>)';
   }
   interactQueued = false;
   el.prompt.innerHTML = prompt;
@@ -1223,7 +1349,13 @@ function render(env) {
       { unlit: true, doubleSide: true, alpha: 0.95 });
   }
   if (env.night > 0.25) {
-    const moonDir = normalize3([-env.sunDir[0] * 0.7, Math.max(0.42, -env.elevation + 0.35), 0.55]);
+    // Same bay-side azimuth as the shader moonlight (see gl.js _deriveEnv),
+    // so the disc, halo and lighting agree and the moon is in frame.
+    const moonDir = normalize3([
+      0.38 - env.sunDir[0] * 0.18,
+      0.34 + Math.max(0, -env.elevation) * 0.22,
+      -0.88,
+    ]);
     const moonPos = [cam[0] + moonDir[0] * 640, cam[1] + moonDir[1] * 640, cam[2] + moonDir[2] * 640];
     renderer.draw(moonGl, composeMatrix(moonPos, camera.yaw + Math.PI, -camera.pitch, 0),
       { unlit: true, doubleSide: true, alpha: env.night });
@@ -1237,8 +1369,8 @@ function render(env) {
       starPts[o + 3] = 0.92;
       starPts[o + 4] = 0.95;
       starPts[o + 5] = 1;
-      starPts[o + 6] = env.night * (0.45 + 0.4 * Math.sin(state.time * 2 + i));
-      starPts[o + 7] = d[3] * 1.6;
+      starPts[o + 6] = env.night * (0.35 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * 2 + i)));
+      starPts[o + 7] = d[3] * 1.9;
     });
     renderer.drawPoints(starPts);
   }
@@ -1290,6 +1422,34 @@ function render(env) {
     const sy = groundHeight(s.x, s.z) + s.lift + Math.sin(state.time * 2 + i * 1.7) * 0.22;
     renderer.draw(shardGl, composeMatrix([s.x, sy, s.z], state.time * 2.2 + i, 0, 0));
   });
+
+  // Moon shards fade in with the night; a pale pillar marks the nearest
+  // remaining one so night hunting has a readable goal across the valley.
+  if (env.night > 0.3) {
+    const moonAlpha = clamp((env.night - 0.3) / 0.45, 0, 1);
+    let nearest = null;
+    let nearestD = 1e9;
+    const focus = focusPos();
+    MOON_SHARDS.forEach((s, i) => {
+      if (state.moonTaken.has(i)) return;
+      const sy = groundHeight(s.x, s.z) + s.lift
+        + Math.sin(state.time * 1.7 + i * 2.3) * 0.26;
+      renderer.draw(moonShardGl,
+        composeMatrix([s.x, sy, s.z], -state.time * 1.9 + i, 0, 0),
+        { alpha: moonAlpha });
+      const d = dist2d(focus[0], focus[2], s.x, s.z);
+      if (d < nearestD) {
+        nearestD = d;
+        nearest = s;
+      }
+    });
+    if (nearest && nearestD > 9) {
+      const gy = groundHeight(nearest.x, nearest.z);
+      renderer.draw(beamGl,
+        composeMatrix([nearest.x, gy, nearest.z], 0, 0, 0, [0.32, 0.55, 0.32]),
+        { alpha: 0.13 * moonAlpha, unlit: true, doubleSide: true });
+    }
+  }
 
   // Grand Prix gates (only while racing, plus a ghost of gate 1 otherwise).
   if (race.active) {
@@ -1351,12 +1511,15 @@ function updateHud(dt, env) {
   if (hudTimer > 0) return;
   hudTimer = 0.12;
 
+  document.body.classList.toggle('night', env.night > 0.5);
+
   const focus = focusPos();
   el.place.textContent = placeNameAt(focus[0], focus[2]);
   const hours = Math.floor(state.timeOfDay * 24);
   const mins = Math.floor((state.timeOfDay * 24 - hours) * 60);
   el.clock.textContent = `${phaseName(state.timeOfDay)} · ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day}`;
   el.shards.textContent = `${state.shardsTaken.size} / 12`;
+  el.moon.textContent = `${state.moonTaken.size} / ${MOON_SHARDS.length}`;
   const landmarksDone = clamp(state.questIndex - 1, 0, 5);
   el.landmarks.textContent = `${landmarksDone} / 5`;
   el.score.textContent = String(state.score);
@@ -1367,13 +1530,27 @@ function updateHud(dt, env) {
   el.mode.id = 'modePill';
 
   const step = LANDMARKS[state.questIndex];
+  // Night guidance line: nearest waking moon shard, only after dark.
+  let moonLine = '';
+  if (env.night > 0.45 && state.moonTaken.size < MOON_SHARDS.length) {
+    let best = 1e9;
+    MOON_SHARDS.forEach((s, i) => {
+      if (state.moonTaken.has(i)) return;
+      best = Math.min(best, dist2d(focus[0], focus[2], s.x, s.z));
+    });
+    moonLine = ` · ☾ nearest moon shard ${Math.round(best)} m`;
+  }
   if (step) {
     el.questText.textContent = step.quest;
     const d = Math.round(dist2d(focus[0], focus[2], step.x, step.z));
-    el.questDist.textContent = `${step.place} · ${d} m`;
+    el.questDist.textContent = `${step.place} · ${d} m${moonLine}`;
+  } else if (!valleyComplete()) {
+    el.questText.textContent = 'The tale is told — finish the valley collection.';
+    el.questDist.textContent = `Still to gather: ${remainingSummary()}${moonLine}`;
   } else {
     el.questText.textContent = 'Free roam, champion. Chase shards and gates!';
-    el.questDist.textContent = race.best ? `Grand Prix best ${formatTime(race.best)}` : '';
+    el.questDist.textContent = (race.best ? `Grand Prix best ${formatTime(race.best)}` : '')
+      + (state.completions > 0 ? ` · Valley completed ×${state.completions}` : '');
   }
   [...el.questPips.children].forEach((pip, i) => {
     pip.className = 'pip' + (i < state.questIndex ? ' done' : i === state.questIndex ? ' now' : '');
@@ -1383,7 +1560,7 @@ function updateHud(dt, env) {
   const fwd = forwardFromYawPitch(camera.yaw, 0);
   const bearing = (Math.atan2(fwd[0], -fwd[2]) * 180) / Math.PI;
   const pxPerDeg = 60 / 45;
-  const offset = 150 - 30 - ((bearing + 360) % 360) * pxPerDeg - 480;
+  const offset = 108 - 30 - ((bearing + 360) % 360) * pxPerDeg - 480;
   el.compassStrip.style.transform = `translateX(${offset}px)`;
 
   if (race.active) {
@@ -1466,12 +1643,13 @@ function frame(stamp) {
   state.frameMs = damp(state.frameMs, rawDt * 1000, 4, Math.max(dt, 0.001));
   state.fps = 1000 / Math.max(state.frameMs, 0.01);
 
-  const frozen = state.paused || state.helpOpen || state.mapOpen;
+  const frozen = state.paused || state.helpOpen || state.mapOpen || state.endOpen;
   if (!frozen) {
     state.time += dt;
     const prevTime = state.timeOfDay;
     state.timeOfDay = (state.timeOfDay + dt / 420) % 1;
     if (state.timeOfDay < prevTime) state.day++;
+    state.nightAmt = environmentAt(state.timeOfDay).night;
 
     if (roverState.active) updateRover(dt);
     else updatePlayer(dt);
@@ -1485,6 +1663,7 @@ function frame(stamp) {
   }
   updateCamera(frozen ? 0.016 : dt);
   const env = environmentAt(state.timeOfDay);
+  state.nightAmt = env.night;
   render(env);
   updateHud(dt, env);
 }

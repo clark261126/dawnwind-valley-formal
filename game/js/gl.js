@@ -140,8 +140,13 @@ void main() {
     lit += warmSun * spec;
     lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.5, 0.45), isWater * fres3 * 0.38);
 
-    // Emissive channel (windows, lanterns, crystals, beacons, shards)
-    lit += vColor.rgb * vColor.a * (1.35 + 0.25 * uNight);
+    // Emissive channel. Positive glow is always-on (crystals, beacons,
+    // shards); negative glow is night-only (windows, lanterns), so houses
+    // stop looking lit at breakfast and glow properly after dark.
+    float glowAmt = vColor.a < 0.0
+      ? -vColor.a * (0.10 + 1.55 * uNight)
+      : vColor.a * (1.15 + 0.35 * uNight);
+    lit += vColor.rgb * glowAmt;
     col = lit;
   }
 
@@ -150,7 +155,7 @@ void main() {
   float hAtten = mix(1.06, 0.68, clamp((vWorld.y - 4.0) * 0.015, 0.0, 1.0));
   float farBoost = smoothstep(140.0, 340.0, viewDist) * 0.65;
   float fogAmt = 1.0 - exp(-d * d * (1.35 * hAtten + farBoost));
-  fogAmt *= 1.0 - clamp(vColor.a * 0.25, 0.0, 0.42);
+  fogAmt *= 1.0 - clamp(abs(vColor.a) * 0.25, 0.0, 0.42);
   float celestial = step(0.5, uUnlit) * step(0.8, vColor.a) * step(300.0, viewDist);
   fogAmt *= (1.0 - celestial);
 
@@ -384,16 +389,26 @@ export class MeshBuilder {
   }
 
   // Gabled roof prism: ridge runs along z, base centred at (cx, cy, cz).
+  // Two-tone slopes: dark eaves band, lighter upper band, shaded gables —
+  // reads as tiles/ridge from the air without any texture.
   roof(cx, cy, cz, sx, sy, sz, color, glow = 0) {
     const x0 = cx - sx / 2;
     const x1 = cx + sx / 2;
     const z0 = cz - sz / 2;
     const z1 = cz + sz / 2;
     const yt = cy + sy;
-    this.quad([x0, cy, z1], [cx, yt, z1], [cx, yt, z0], [x0, cy, z0], color, glow);
-    this.quad([cx, yt, z1], [x1, cy, z1], [x1, cy, z0], [cx, yt, z0], color, glow);
-    this.tri([x0, cy, z0], [x1, cy, z0], [cx, yt, z0], color, glow);
-    this.tri([x1, cy, z1], [x0, cy, z1], [cx, yt, z1], color, glow);
+    const eave = color.map((c) => c * 0.7);
+    const upper = color.map((c) => Math.min(1, c * 1.1 + 0.03));
+    const gable = color.map((c) => c * 0.88);
+    const mx0 = cx - sx / 4;
+    const mx1 = cx + sx / 4;
+    const ym = cy + sy / 2;
+    this.quad([x0, cy, z1], [mx0, ym, z1], [mx0, ym, z0], [x0, cy, z0], eave, glow);
+    this.quad([mx0, ym, z1], [cx, yt, z1], [cx, yt, z0], [mx0, ym, z0], upper, glow);
+    this.quad([mx1, ym, z1], [x1, cy, z1], [x1, cy, z0], [mx1, ym, z0], eave, glow);
+    this.quad([cx, yt, z1], [mx1, ym, z1], [mx1, ym, z0], [cx, yt, z0], upper, glow);
+    this.tri([x0, cy, z0], [x1, cy, z0], [cx, yt, z0], gable, glow);
+    this.tri([x1, cy, z1], [x0, cy, z1], [cx, yt, z1], gable, glow);
     return this;
   }
 
@@ -582,9 +597,11 @@ export class Renderer {
     const night = typeof env.night === 'number'
       ? env.night
       : clamp((0.06 - elevation) / 0.2, 0, 1);
-    const mx = -sunDir[0] * 0.7;
-    const my = Math.max(0.42, -elevation + 0.35);
-    const mz = 0.55;
+    // Moon rides over the bay (north-east) so it is in frame from spawn
+    // at night instead of behind the player's back.
+    const mx = 0.38 - sunDir[0] * 0.18;
+    const my = 0.34 + Math.max(0, -elevation) * 0.22;
+    const mz = -0.88;
     const mLen = Math.hypot(mx, my, mz) || 1;
     const moonDir = [mx / mLen, my / mLen, mz / mLen];
     const hasSkyTop = env.skyTop ? 1 : 0;

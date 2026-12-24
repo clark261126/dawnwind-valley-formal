@@ -100,7 +100,7 @@ await capture('01-spawn.jpg', () => {
   const g = window.__dawnwind;
   g.setTime(0.36);
   g.teleport(7, 66);
-  g.look(0.42, -0.13);
+  g.look(0.02, -0.14);
   g.setAerial(false);
 });
 
@@ -120,8 +120,8 @@ await capture('03-night.jpg', () => {
   g.setAerial(false);
   g.stopRace();
   g.setTime(0.96);
-  g.teleport(10, 62);
-  g.look(0.42, -0.16);
+  g.teleport(7, 66);
+  g.look(0.02, -0.02);
 });
 
 const fps = await page.evaluate(() => new Promise((resolve) => {
