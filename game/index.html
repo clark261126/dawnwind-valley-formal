@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dawnwind Valley · v0.3.1</title>
+  <title>Dawnwind Valley · v0.4</title>
   <style>
     /* =========================================================================
        BASE & HUD STYLES (完全离线，无外部字体或样式依赖)
@@ -60,6 +60,15 @@
       inset: 0;
       pointer-events: none;
       z-index: 10;
+      transition: opacity 0.2s ease;
+    }
+
+    /* Photo Mode (Key U): hide all HUD & touch controls for clean screenshots */
+    body.hud-hidden #hud,
+    body.hud-hidden #touch-controls {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
     }
 
     .glass-panel {
@@ -71,11 +80,17 @@
     }
 
     /* Software-renderer mode: disable costly CSS backdrop-filter compositing */
-    body.perf-soft .glass-panel {
+    body.perf-soft .glass-panel,
+    body.perf-soft .modal-backdrop,
+    body.perf-soft .modal-card {
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
       background: rgba(16, 26, 40, 0.84);
       box-shadow: 0 4px 14px rgba(10, 18, 30, 0.24);
+    }
+
+    body.perf-soft .modal-backdrop {
+      background: rgba(10, 18, 30, 0.62);
     }
 
     /* Top Center: Compass Strip */
@@ -388,6 +403,183 @@
       transform: scale(0.96);
     }
 
+    /* Pause & Help Modal Overlays (v0.4) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 18, 30, 0.46);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    #pause-overlay {
+      z-index: 40;
+    }
+
+    #help-overlay {
+      z-index: 50;
+    }
+
+    .modal-card {
+      width: min(440px, 92vw);
+      max-height: 86vh;
+      overflow-y: auto;
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      background: rgba(16, 26, 40, 0.86);
+      border: 1px solid rgba(255, 244, 224, 0.26);
+      box-shadow: 0 18px 48px rgba(6, 12, 22, 0.55);
+      color: var(--text-main);
+    }
+
+    #help-overlay .modal-card {
+      width: min(560px, 94vw);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 244, 224, 0.14);
+    }
+
+    .modal-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-subtitle {
+      font-size: 11.5px;
+      color: var(--text-dim);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .modal-close-btn {
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 244, 224, 0.24);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-close-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .pause-desc {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text-dim);
+      margin-bottom: 18px;
+    }
+
+    .pause-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-btn {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(255, 244, 224, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .modal-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 244, 224, 0.36);
+    }
+
+    .modal-btn:active {
+      transform: scale(0.985);
+    }
+
+    .modal-btn.primary {
+      background: rgba(95, 211, 200, 0.22);
+      border-color: rgba(95, 211, 200, 0.58);
+      color: #dcfffb;
+    }
+
+    .modal-btn.primary:hover {
+      background: rgba(95, 211, 200, 0.32);
+    }
+
+    .help-section {
+      margin-bottom: 14px;
+    }
+
+    .help-section:last-of-type {
+      margin-bottom: 0;
+    }
+
+    .help-section-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      letter-spacing: 0.6px;
+      margin-bottom: 8px;
+    }
+
+    .help-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+    }
+
+    .help-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 244, 224, 0.1);
+      font-size: 12.5px;
+    }
+
+    .help-row-desc {
+      color: var(--text-dim);
+      text-align: right;
+    }
+
+    .help-footnote {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 244, 224, 0.12);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-dim);
+    }
+
     /* Touch Controls (visible on coarse pointers / mobile) */
     #touch-controls {
       position: fixed;
@@ -395,6 +587,7 @@
       pointer-events: none;
       display: none;
       z-index: 12;
+      transition: opacity 0.2s ease;
     }
 
     #joy-zone {
@@ -497,6 +690,7 @@
       #controls-hint { display: none; }
       #bottom-right { bottom: 104px; right: 12px; }
       #glide-pill { bottom: 110px; }
+      .help-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -554,9 +748,11 @@
       <div id="controls-hint" class="glass-panel">
         <span><span class="keycap">WASD</span>移动</span>
         <span><span class="keycap">Shift</span>疾跑</span>
-        <span><span class="keycap">Space</span>跳跃 / 空中滑翔</span>
-        <span><span class="keycap">左键拖拽</span>旋转视角</span>
-        <span><span class="keycap">滚轮</span>缩放</span>
+        <span><span class="keycap">Space</span>跳跃 / 滑翔</span>
+        <span><span class="keycap">拖拽</span>视角</span>
+        <span><span class="keycap">U</span>隐藏HUD</span>
+        <span><span class="keycap">H</span>帮助</span>
+        <span><span class="keycap">Esc</span>暂停</span>
       </div>
     </div>
 
@@ -568,6 +764,117 @@
       <button id="btn-reset" class="hud-btn glass-panel" type="button" title="回到晨风起点">
         <span>回到起点</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Pause Overlay (Esc) -->
+  <div id="pause-overlay" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div id="pause-title" class="modal-title">游戏已暂停</div>
+          <div class="modal-subtitle">PAUSED · SIMULATION FROZEN</div>
+        </div>
+        <span class="keycap">Esc</span>
+      </div>
+      <p class="pause-desc">世界模拟与角色物理已冻结。按 <strong>Esc</strong> 或点击下方按钮即可无缝恢复游玩。</p>
+      <div class="pause-actions">
+        <button id="btn-pause-resume" class="modal-btn primary" type="button">
+          <span>继续游玩</span>
+          <span class="keycap">Esc</span>
+        </button>
+        <button id="btn-pause-help" class="modal-btn" type="button">
+          <span>查看全部操作帮助</span>
+          <span class="keycap">H</span>
+        </button>
+        <button id="btn-pause-hud" class="modal-btn" type="button">
+          <span id="pause-hud-label">隐藏 HUD（拍照模式）</span>
+          <span class="keycap">U</span>
+        </button>
+        <button id="btn-pause-audio" class="modal-btn" type="button">
+          <span id="pause-audio-label">音效: 开</span>
+          <span>WebAudio</span>
+        </button>
+        <button id="btn-pause-reset" class="modal-btn" type="button">
+          <span>回到晨风观景崖起点</span>
+          <span>重置位置</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Panel Overlay (H) -->
+  <div id="help-overlay" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div id="help-title" class="modal-title">晨风谷地 · 操作指南</div>
+          <div class="modal-subtitle">DAWNWIND VALLEY · CONTROLS</div>
+        </div>
+        <button id="btn-help-close" class="modal-close-btn" type="button">关闭 (H / Esc)</button>
+      </div>
+
+      <div class="help-section">
+        <div class="help-section-title">移动与探索</div>
+        <div class="help-grid">
+          <div class="help-row">
+            <span><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span> / 方向键</span>
+            <span class="help-row-desc">角色移动 / 滑翔转向</span>
+          </div>
+          <div class="help-row">
+            <span><span class="keycap">Shift</span></span>
+            <span class="help-row-desc">地面疾跑 / 滑翔加速</span>
+          </div>
+          <div class="help-row">
+            <span><span class="keycap">Space</span></span>
+            <span class="help-row-desc">跳跃 / 空中开合滑翔翼</span>
+          </div>
+          <div class="help-row">
+            <span>热气流风柱</span>
+            <span class="help-row-desc">滑翔进入可乘风攀升</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-section">
+        <div class="help-section-title">视角控制</div>
+        <div class="help-grid">
+          <div class="help-row">
+            <span><span class="keycap">鼠标左/右键拖拽</span></span>
+            <span class="help-row-desc">旋转第三人称视角</span>
+          </div>
+          <div class="help-row">
+            <span><span class="keycap">鼠标滚轮</span></span>
+            <span class="help-row-desc">拉近 / 拉远镜头</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-section">
+        <div class="help-section-title">界面与系统快捷键</div>
+        <div class="help-grid">
+          <div class="help-row">
+            <span><span class="keycap">U</span></span>
+            <span class="help-row-desc">隐藏 / 恢复全部 HUD（拍照）</span>
+          </div>
+          <div class="help-row">
+            <span><span class="keycap">Esc</span></span>
+            <span class="help-row-desc">暂停 / 恢复（或关闭面板）</span>
+          </div>
+          <div class="help-row">
+            <span><span class="keycap">H</span></span>
+            <span class="help-row-desc">打开 / 关闭本帮助面板</span>
+          </div>
+          <div class="help-row">
+            <span>右下角按钮</span>
+            <span class="help-row-desc">切换程序化音效 / 回到起点</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="help-footnote">
+        <strong>探索目标：</strong>跟随顶部指南针青色星标与小地图脉冲，依次巡礼 5 大谷地地标（晨风村水井 → 镜湖木栈道 → 灯塔岬信标 → 低语林坡 → 北境雪望），并收集散落谷地的 12 颗星辰碎片。触屏设备可使用左下虚拟摇杆、右侧跳跃/疾跑按钮与单指滑动旋转视角。
+      </p>
     </div>
   </div>
 
@@ -2759,6 +3066,7 @@
           Mat4.fromTRS(this.tmpMat, activeQuest.x, activeQuest.y + 0.08, activeQuest.z, -time * 0.4, 0, 0, ringScale, 1.0, ringScale);
           Renderer.drawMesh(this.questRingMesh, this.tmpMat, camPos, 0.95, 0.24);
         }
+
         // 5 Updraft Thermals: Subtle rising wind-current rings & wisps (scaled cleanly for soft tier)
         const ringCount = Renderer.isSoftware ? 3 : 4;
         const wispCount = Renderer.isSoftware ? 3 : 5;
@@ -3256,11 +3564,15 @@
       elGlidePill: null,
       elGlideText: null,
       elTouchJump: null,
+      elPauseHudLabel: null,
+      elAudioLabel: null,
+      elPauseAudioLabel: null,
       toastTimer: 0,
       popTimerId: 0,
       questFlashId: 0,
       hud2dAccum: 0,
       hud2dDrawnOnce: false,
+      hudHidden: false,
       minimapCanvas: null,
       minimapCtx: null,
       minimapBg: null,
@@ -3279,6 +3591,9 @@
         this.elGlidePill = document.getElementById('glide-pill');
         this.elGlideText = document.getElementById('glide-pill-text');
         this.elTouchJump = document.getElementById('btn-jump-touch');
+        this.elPauseHudLabel = document.getElementById('pause-hud-label');
+        this.elAudioLabel = document.getElementById('audio-label');
+        this.elPauseAudioLabel = document.getElementById('pause-audio-label');
 
         this.minimapCanvas = document.getElementById('minimap-canvas');
         this.minimapCtx = this.minimapCanvas.getContext('2d');
@@ -3287,6 +3602,31 @@
 
         this._bakeMinimapTerrain();
         this.refreshQuestUI(Player.shardsCollected);
+        this.syncAudioLabel();
+        this.syncHudHiddenLabel();
+      },
+
+      syncAudioLabel() {
+        const txt = AudioSFX.enabled ? '音效: 开' : '音效: 关';
+        if (this.elAudioLabel) this.elAudioLabel.textContent = txt;
+        if (this.elPauseAudioLabel) this.elPauseAudioLabel.textContent = txt;
+      },
+
+      syncHudHiddenLabel() {
+        if (this.elPauseHudLabel) {
+          this.elPauseHudLabel.textContent = this.hudHidden
+            ? '恢复显示全部 HUD'
+            : '隐藏 HUD（拍照模式）';
+        }
+      },
+
+      toggleHudHidden() {
+        this.hudHidden = !this.hudHidden;
+        document.body.classList.toggle('hud-hidden', this.hudHidden);
+        this.syncHudHiddenLabel();
+        if (!this.hudHidden) {
+          this.showToast('HUD 已恢复 · 按 U 再次隐藏拍照');
+        }
       },
 
       _bakeMinimapTerrain() {
@@ -3449,6 +3789,9 @@
             if (this.elTouchJump) this.elTouchJump.textContent = '跳跃';
           }
         }
+
+        // Skip 2D HUD redraws while HUD is hidden in Photo Mode
+        if (this.hudHidden) return;
 
         // Throttle 2D Minimap & Compass redraws to 20Hz on software renderer; hardware draws every frame
         this.hud2dAccum += dt;
@@ -3675,14 +4018,18 @@
     };
 
     // =========================================================================
-    // 8. INPUT BINDING, CONTEXT RECOVERY & MAIN LOOP
+    // 8. INPUT BINDING, OVERLAY STATE, CONTEXT RECOVERY & MAIN LOOP
     // =========================================================================
     const Game = {
       canvas: null,
+      elPauseOverlay: null,
+      elHelpOverlay: null,
       lastTime: 0,
       elapsed: 0,
       rafId: 0,
       contextLost: false,
+      paused: false,
+      helpOpen: false,
       fovCurrent: 58,
       perfFrames: 0,
       perfTimeSum: 0,
@@ -3691,6 +4038,8 @@
       start() {
         try {
           this.canvas = document.getElementById('game-canvas');
+          this.elPauseOverlay = document.getElementById('pause-overlay');
+          this.elHelpOverlay = document.getElementById('help-overlay');
           this._bindContextEvents();
 
           if (!Renderer.init(this.canvas)) {
@@ -3709,12 +4058,52 @@
           this._handleResize();
 
           this.lastTime = performance.now();
-          HUD.showToast('欢迎来到晨风观景崖 · Dawnwind Valley v0.3.1');
+          HUD.showToast('欢迎来到晨风观景崖 · Dawnwind Valley v0.4');
           this.rafId = requestAnimationFrame((t) => this._loop(t));
         } catch (err) {
           console.error(err);
           this._showError('WebGL 启动失败', err && err.message ? err.message : '渲染初始化发生未知错误。', true);
         }
+      },
+
+      _clearTransientInput() {
+        Player.keys = {};
+        Player.touchJoy.x = 0;
+        Player.touchJoy.y = 0;
+        Camera.dragging = false;
+        if (this.canvas) this.canvas.classList.remove('dragging');
+      },
+
+      // Toggle Esc Pause state (freezes simulation & silences wind bed)
+      setPaused(flag) {
+        const next = Boolean(flag);
+        if (this.paused === next) return;
+        this.paused = next;
+        this.elPauseOverlay.classList.toggle('open', this.paused);
+        if (this.paused) {
+          this._clearTransientInput();
+          AudioSFX.silenceWind();
+        } else {
+          this.lastTime = performance.now();
+        }
+      },
+
+      // Toggle H Help Panel overlay
+      setHelpOpen(flag) {
+        const next = Boolean(flag);
+        if (this.helpOpen === next) return;
+        this.helpOpen = next;
+        this.elHelpOverlay.classList.toggle('open', this.helpOpen);
+        if (this.helpOpen) {
+          this._clearTransientInput();
+        }
+      },
+
+      toggleAudio() {
+        AudioSFX.enabled = !AudioSFX.enabled;
+        HUD.syncAudioLabel();
+        if (AudioSFX.enabled) AudioSFX.unlock();
+        else AudioSFX.silenceWind();
       },
 
       _showError(title, desc, showReload) {
@@ -3782,9 +4171,7 @@
 
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) {
-            Player.keys = {};
-            Camera.dragging = false;
-            this.canvas.classList.remove('dragging');
+            this._clearTransientInput();
             AudioSFX.silenceWind();
           } else {
             this.lastTime = performance.now();
@@ -3793,6 +4180,41 @@
 
         window.addEventListener('keydown', (e) => {
           AudioSFX.unlock();
+
+          // Esc: close Help panel if open, otherwise toggle Pause
+          if (e.code === 'Escape') {
+            e.preventDefault();
+            if (!e.repeat) {
+              if (this.helpOpen) {
+                this.setHelpOpen(false);
+              } else {
+                this.setPaused(!this.paused);
+              }
+            }
+            return;
+          }
+
+          // H: toggle Help panel
+          if (e.code === 'KeyH') {
+            e.preventDefault();
+            if (!e.repeat) {
+              this.setHelpOpen(!this.helpOpen);
+            }
+            return;
+          }
+
+          // U: toggle hide/restore all HUD (Photo Mode)
+          if (e.code === 'KeyU') {
+            e.preventDefault();
+            if (!e.repeat) {
+              HUD.toggleHudHidden();
+            }
+            return;
+          }
+
+          // Ignore gameplay movement / jump keys while paused or reading Help
+          if (this.paused || this.helpOpen) return;
+
           Player.keys[e.code] = true;
           if (e.code === 'Space') {
             e.preventDefault();
@@ -3805,15 +4227,14 @@
           Player.keys[e.code] = false;
         });
         window.addEventListener('blur', () => {
-          Player.keys = {};
-          Camera.dragging = false;
-          this.canvas.classList.remove('dragging');
+          this._clearTransientInput();
           AudioSFX.silenceWind();
         });
 
         // Mouse drag orbit + wheel zoom
         this.canvas.addEventListener('mousedown', (e) => {
           AudioSFX.unlock();
+          if (this.paused || this.helpOpen) return;
           if (e.button === 0 || e.button === 2) {
             Camera.dragging = true;
             Camera.lastX = e.clientX;
@@ -3822,7 +4243,7 @@
           }
         });
         window.addEventListener('mousemove', (e) => {
-          if (!Camera.dragging) return;
+          if (!Camera.dragging || this.paused || this.helpOpen) return;
           const dx = e.clientX - Camera.lastX;
           const dy = e.clientY - Camera.lastY;
           Camera.lastX = e.clientX;
@@ -3838,22 +4259,44 @@
 
         this.canvas.addEventListener('wheel', (e) => {
           e.preventDefault();
+          if (this.paused || this.helpOpen) return;
           Camera.targetDist = clamp(Camera.targetDist + Math.sign(e.deltaY) * 1.1, Camera.minDist, Camera.maxDist);
         }, { passive: false });
 
         // HUD buttons
-        const btnAudio = document.getElementById('btn-audio');
-        const audioLabel = document.getElementById('audio-label');
-        btnAudio.addEventListener('click', () => {
-          AudioSFX.enabled = !AudioSFX.enabled;
-          audioLabel.textContent = AudioSFX.enabled ? '音效: 开' : '音效: 关';
-          if (AudioSFX.enabled) AudioSFX.unlock();
-          else AudioSFX.silenceWind();
+        document.getElementById('btn-audio').addEventListener('click', () => {
+          this.toggleAudio();
         });
 
         document.getElementById('btn-reset').addEventListener('click', () => {
           Player.resetPosition();
           HUD.showToast('已返回晨风观景崖起点');
+        });
+
+        // Pause & Help overlay controls (v0.4)
+        document.getElementById('btn-pause-resume').addEventListener('click', () => {
+          this.setPaused(false);
+        });
+        document.getElementById('btn-pause-help').addEventListener('click', () => {
+          this.setHelpOpen(true);
+        });
+        document.getElementById('btn-pause-hud').addEventListener('click', () => {
+          HUD.toggleHudHidden();
+        });
+        document.getElementById('btn-pause-audio').addEventListener('click', () => {
+          this.toggleAudio();
+        });
+        document.getElementById('btn-pause-reset').addEventListener('click', () => {
+          Player.resetPosition();
+          Camera.update(0.016, Player);
+          this.setPaused(false);
+          HUD.showToast('已返回晨风观景崖起点');
+        });
+        document.getElementById('btn-help-close').addEventListener('click', () => {
+          this.setHelpOpen(false);
+        });
+        this.elHelpOverlay.addEventListener('click', (e) => {
+          if (e.target === this.elHelpOverlay) this.setHelpOpen(false);
         });
 
         this._bindTouchControls();
@@ -3875,6 +4318,7 @@
         this.canvas.addEventListener('touchstart', (e) => {
           revealTouch();
           AudioSFX.unlock();
+          if (this.paused || this.helpOpen) return;
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             if (camTouchId === null) {
@@ -3886,6 +4330,7 @@
         }, { passive: true });
 
         this.canvas.addEventListener('touchmove', (e) => {
+          if (this.paused || this.helpOpen) return;
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             if (t.identifier === camTouchId) {
@@ -3923,6 +4368,7 @@
 
         joyZone.addEventListener('touchstart', (e) => {
           e.stopPropagation();
+          if (this.paused || this.helpOpen) return;
           const t = e.changedTouches[0];
           joyId = t.identifier;
           updateJoy(t.clientX, t.clientY);
@@ -3930,6 +4376,7 @@
 
         joyZone.addEventListener('touchmove', (e) => {
           e.stopPropagation();
+          if (this.paused || this.helpOpen) return;
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
             if (t.identifier === joyId) updateJoy(t.clientX, t.clientY);
@@ -3951,6 +4398,7 @@
 
         btnJump.addEventListener('touchstart', (e) => {
           e.stopPropagation();
+          if (this.paused || this.helpOpen) return;
           btnJump.classList.add('active');
           Player.handleSpaceAction();
         }, { passive: true });
@@ -3958,6 +4406,7 @@
 
         btnSprint.addEventListener('touchstart', (e) => {
           e.stopPropagation();
+          if (this.paused || this.helpOpen) return;
           Player.touchJoy.sprint = !Player.touchJoy.sprint;
           btnSprint.classList.toggle('active', Player.touchJoy.sprint);
         }, { passive: true });
@@ -3970,31 +4419,35 @@
         const rawDt = (now - this.lastTime) / 1000;
         const dt = Math.min(Math.max(rawDt, 0.001), CONFIG.MAX_DT);
         this.lastTime = now;
-        this.elapsed += dt;
 
-        // Runtime auto-fallback safety net: if unflagged slow software renderer < 9 FPS over first 30 frames
-        if (!this.perfChecked && !Renderer.isSoftware && rawDt > 0.001 && rawDt < 0.25) {
-          this.perfFrames++;
-          this.perfTimeSum += rawDt;
-          if (this.perfFrames >= 30) {
-            this.perfChecked = true;
-            const avgFps = this.perfFrames / Math.max(0.001, this.perfTimeSum);
-            if (avgFps < 9.0 && Renderer.enableSoftFallback()) {
-              this._handleResize();
+        if (!this.paused) {
+          this.elapsed += dt;
+
+          // Runtime auto-fallback safety net: if unflagged slow software renderer < 9 FPS over first 30 frames
+          if (!this.perfChecked && !Renderer.isSoftware && rawDt > 0.001 && rawDt < 0.25) {
+            this.perfFrames++;
+            this.perfTimeSum += rawDt;
+            if (this.perfFrames >= 30) {
+              this.perfChecked = true;
+              const avgFps = this.perfFrames / Math.max(0.001, this.perfTimeSum);
+              if (avgFps < 9.0 && Renderer.enableSoftFallback()) {
+                this._handleResize();
+              }
             }
           }
-        }
 
-        // 1. Update simulation
-        Player.update(dt);
-        QuestSystem.update(Player);
-        Camera.update(dt, Player);
-        WorldProps.update(dt, this.elapsed, Player);
+          // 1. Update simulation (frozen while paused)
+          Player.update(dt);
+          QuestSystem.update(Player);
+          Camera.update(dt, Player);
+          WorldProps.update(dt, this.elapsed, Player);
+
+          const targetFov = 58 + Player.speedRatio * 4.5 + Player.gliderOpenAnim * 6.5;
+          this.fovCurrent = lerp(this.fovCurrent, targetFov, Math.min(1, dt * 6.5));
+        }
 
         // 2. Render 3D scene (Early-Z order: opaque geometry first, sky dome after to skip occluded pixels)
         const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-        const targetFov = 58 + Player.speedRatio * 4.5 + Player.gliderOpenAnim * 6.5;
-        this.fovCurrent = lerp(this.fovCurrent, targetFov, Math.min(1, dt * 6.5));
         Renderer.beginFrame(Camera.pos, Camera.target, this.fovCurrent * (Math.PI / 180), aspect);
 
         Renderer.drawMesh(Terrain.mesh, Renderer.identityMat, Camera.pos);
@@ -4004,8 +4457,10 @@
         Sky.renderWater(Camera.pos, this.elapsed);
         WorldProps.renderTranslucent(Camera.pos, this.elapsed);
 
-        // 3. Update 2D HUD overlays
-        HUD.update(dt, this.elapsed, Player, Camera);
+        // 3. Update 2D HUD overlays (frozen while paused)
+        if (!this.paused) {
+          HUD.update(dt, this.elapsed, Player, Camera);
+        }
 
         this.rafId = requestAnimationFrame((t) => this._loop(t));
       }
