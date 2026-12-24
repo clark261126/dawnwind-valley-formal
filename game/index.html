@@ -137,16 +137,22 @@
   .panel .closeHint { margin-top: 14px; font-size: 13px; opacity: 0.7; font-weight: 700; }
   #bigmap { display: block; margin: 8px auto; border-radius: 12px; max-width: 100%; }
 
+  #runPill {
+    position: absolute; top: 104px; left: 50%; transform: translateX(-50%);
+    font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums;
+    padding: 5px 16px; border-radius: 999px; color: var(--teal);
+  }
+  body.night #runPill { color: #7fe3e0; }
   #perfCard {
     position: absolute; left: 16px; top: 148px; font-size: 12.5px; font-weight: 700;
     display: none; font-variant-numeric: tabular-nums; line-height: 1.6; max-width: 520px;
   }
   #perfCard.show { display: block; }
-  #debugCard {
+  #diagCard {
     position: absolute; left: 16px; top: 252px; font-size: 12px; display: none;
     font-family: ui-monospace, Menlo, Consolas, monospace; line-height: 1.55; white-space: pre;
   }
-  #debugCard.show { display: block; }
+  #diagCard.show { display: block; }
 
   body.night .card { background: rgba(16, 28, 46, 0.78); color: #e8eef8; border-color: rgba(180,205,240,0.22); }
   body.night #placeName { color: #7fd8d0; }
@@ -291,8 +297,9 @@
     <div id="nitroBar"><div id="nitroFill"></div></div>
   </div>
 
+  <div id="runPill" class="card" style="display:none"></div>
   <div id="perfCard" class="card"></div>
-  <div id="debugCard" class="card"></div>
+  <div id="diagCard" class="card"></div>
 
   <div id="helpOverlay" class="overlay">
     <div class="panel">
@@ -315,7 +322,8 @@
         <div><b>U</b> hide HUD</div>
         <div><b>V</b> mute · <b>[ ]</b> volume</div>
         <div><b>P</b> performance · <b>O</b> perf tier</div>
-        <div><b>B</b> debug</div>
+        <div><b>B</b> diagnostics</div>
+        <div><b>N</b> Encore run (new song order + timer)</div>
         <div><b>Esc</b> pause / close</div>
         <div><b>H</b> this help</div>
       </div>
@@ -341,6 +349,11 @@
       windmill, sound the foghorn, ring the balloon bell and the Mirror
       Crystal, topple crates, honk with F. The HUD fades away when nothing
       needs you and wakes the moment something does.</p>
+      <p>Replay: the <b>Daily Song</b> seeds today's moonshard order from the
+      date. Press <b>N</b> any time for an <b>Encore run</b> — fresh song order,
+      run timer with a saved best, and a rotating modifier (Swift Song:
+      shorter resonance window, +50% moonshard score; Golden Toys: longer
+      window). Settings and bests survive the reset.</p>
       <p>Drifting charges a mini-turbo: release Space after a long slide for a
       blue-flame boost. Thermals (pale rings) lift your glider. Combos multiply
       every trick, gate and shard you chain within a few seconds.</p>
@@ -364,9 +377,9 @@
       <div id="endingStats"></div>
       <div class="endingBtns">
         <button id="endingRoam">Keep roaming</button>
-        <button id="endingRestart" class="alt">New journey</button>
+        <button id="endingRestart" class="alt">Encore run (N)</button>
       </div>
-      <div class="closeHint">Esc — keep roaming · New journey resets quests &amp; collections, keeps your score</div>
+      <div class="closeHint">Esc — keep roaming · Encore resets the run with a new song order + timer, keeps settings &amp; bests</div>
     </div>
   </div>
 
