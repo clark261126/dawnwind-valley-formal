@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Dawnwind Valley · v0.2</title>
+  <title>Dawnwind Valley · v0.3.1</title>
   <style>
     /* =========================================================================
        BASE & HUD STYLES (完全离线，无外部字体或样式依赖)
@@ -68,6 +68,14 @@
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       box-shadow: 0 8px 28px rgba(10, 18, 30, 0.28);
+    }
+
+    /* Software-renderer mode: disable costly CSS backdrop-filter compositing */
+    body.perf-soft .glass-panel {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(16, 26, 40, 0.84);
+      box-shadow: 0 4px 14px rgba(10, 18, 30, 0.24);
     }
 
     /* Top Center: Compass Strip */
@@ -591,16 +599,16 @@
     const CONFIG = {
       WORLD_HALF: 136,          // 可游玩地形半宽 (-136 ~ +136)
       PLAYABLE_RADIUS: 122,     // 角色边界软限制半径
-      TERRAIN_RES: 128,         // 地形网格分辨率（软件渲染时自动降为 96）
-      WATER_RES: 96,            // 水面网格分辨率（软件渲染时自动降为 64）
+      TERRAIN_RES: 128,         // 地形网格分辨率（软渲染分档自动降为 72）
+      WATER_RES: 96,            // 水面网格分辨率（软渲染分档自动降为 44）
       WATER_Y: 0.0,             // 水面高度
       PIER_Y: 0.64,             // 镜湖木栈道顶面可行走高度
       MAX_DT: 0.05,             // 帧间隔截断上限 (50ms)
-      SUN_DIR: [0.64, 0.44, -0.63],
+      SUN_DIR: [0.68, 0.42, -0.60],
       FOG_COLOR: [0.89, 0.81, 0.73],
       FOG_DENSITY: 0.0038,
       SHARD_TOTAL: 12,
-      SPAWN: { x: -10, z: 26, yaw: -0.22 }
+      SPAWN: { x: -56, z: 38, yaw: -0.92, facing: 2.22 }
     };
 
     // Normalize sun direction once
@@ -1037,7 +1045,10 @@
       gl: null,
       instExt: null,
       isSoftware: false,
+      perfTier: 'high',
+      softFallbackApplied: false,
       maxDpr: 1.5,
+      renderScale: 1.0,
       floatPrec: 'precision highp float;\n',
       enabledAttribs: new Set(),
       programs: {},
@@ -1046,21 +1057,57 @@
       projViewMat: Mat4.create(),
       identityMat: Mat4.create(),
 
+      // Pre-probe software renderer (SwiftShader / llvmpipe) via 1x1 canvas so we can disable costly MSAA upfront
+      _probeSoftwareRenderer() {
+        try {
+          const probeCanvas = document.createElement('canvas');
+          probeCanvas.width = 1;
+          probeCanvas.height = 1;
+          const pgl = probeCanvas.getContext('webgl', { antialias: false })
+                   || probeCanvas.getContext('experimental-webgl', { antialias: false });
+          if (!pgl) return false;
+          const dbg = pgl.getExtension('WEBGL_debug_renderer_info');
+          const str = dbg ? String(pgl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+          const isSoft = /swiftshader|software|llvmpipe|mesa|basic render/i.test(str);
+          const loseExt = pgl.getExtension('WEBGL_lose_context');
+          if (loseExt) loseExt.loseContext();
+          return isSoft;
+        } catch (_) {
+          return false;
+        }
+      },
+
       init(canvas) {
-        const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
-                || canvas.getContext('experimental-webgl');
+        const probedSoft = this.softFallbackApplied || this._probeSoftwareRenderer();
+        const glOpts = { antialias: !probedSoft, alpha: false, powerPreference: 'high-performance' };
+        const gl = canvas.getContext('webgl', glOpts)
+                || canvas.getContext('experimental-webgl', glOpts);
         if (!gl) return false;
         this.gl = gl;
         this.instExt = gl.getExtension('ANGLE_instanced_arrays');
         this.enabledAttribs.clear();
 
-        // Detect software rendering (SwiftShader / llvmpipe / software WebGL) to keep framerate smooth
+        // Confirm software renderer status on main context and configure performance tier
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         const rendererStr = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
-        this.isSoftware = /swiftshader|software|llvmpipe|mesa|basic render/i.test(rendererStr);
-        this.maxDpr = this.isSoftware ? 1.0 : 1.5;
-        CONFIG.TERRAIN_RES = this.isSoftware ? 96 : 128;
-        CONFIG.WATER_RES = this.isSoftware ? 64 : 96;
+        const mainSoft = /swiftshader|software|llvmpipe|mesa|basic render/i.test(rendererStr);
+        this.isSoftware = probedSoft || mainSoft;
+
+        if (this.isSoftware) {
+          this.perfTier = 'soft';
+          this.maxDpr = 1.0;
+          this.renderScale = 0.68;
+          CONFIG.TERRAIN_RES = 72;
+          CONFIG.WATER_RES = 44;
+          document.body.classList.add('perf-soft');
+        } else {
+          this.perfTier = 'high';
+          this.maxDpr = 1.5;
+          this.renderScale = 1.0;
+          CONFIG.TERRAIN_RES = 128;
+          CONFIG.WATER_RES = 96;
+          document.body.classList.remove('perf-soft');
+        }
 
         // Probe fragment shader highp support and build one unified precision header for ALL VS/FS
         const highpFmt = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
@@ -1074,6 +1121,18 @@
         gl.cullFace(gl.BACK);
 
         this._initShaders();
+        return true;
+      },
+
+      // Runtime fallback if masked software renderer runs below target FPS
+      enableSoftFallback() {
+        if (this.isSoftware) return false;
+        this.isSoftware = true;
+        this.softFallbackApplied = true;
+        this.perfTier = 'soft';
+        this.maxDpr = 1.0;
+        this.renderScale = 0.68;
+        document.body.classList.add('perf-soft');
         return true;
       },
 
@@ -1163,18 +1222,21 @@
             float ndl = dot(N, L);
             float diff = clamp(ndl * 0.72 + 0.28, 0.0, 1.0);
             vec3 sunColor = vec3(1.06, 0.96, 0.84);
-            vec3 skyAmb = vec3(0.45, 0.62, 0.84);
-            vec3 gndAmb = vec3(0.38, 0.34, 0.28);
+            vec3 skyAmb = vec3(0.47, 0.64, 0.86);
+            vec3 gndAmb = vec3(0.45, 0.40, 0.33);
             vec3 hemi = mix(gndAmb, skyAmb, N.y * 0.5 + 0.5);
 
-            float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.14;
-            vec3 lit = vColor * (hemi * 0.62 + sunColor * diff * 0.85) + vec3(1.0, 0.9, 0.72) * rim;
+            float f1 = 1.0 - max(dot(N, V), 0.0);
+            float rim = f1 * f1 * f1 * 0.14;
+            vec3 lit = vColor * (hemi * 0.64 + sunColor * diff * 0.85) + vec3(1.0, 0.9, 0.72) * rim;
             lit = mix(lit, vColor * 1.25, uEmissive);
 
             float dist = length(uCamPos - vWorldPos);
-            float fogAmt = 1.0 - exp(-pow(dist * uFogDensity, 1.55));
-            fogAmt = clamp(fogAmt, 0.0, 0.96);
-            float sunScatter = pow(max(dot(-V, L), 0.0), 5.0);
+            float fd = dist * uFogDensity;
+            float fogAmt = clamp(1.0 - exp(-fd * fd * 1.15), 0.0, 0.96);
+            float sc = max(dot(-V, L), 0.0);
+            float sc2 = sc * sc;
+            float sunScatter = sc2 * sc2 * sc;
             vec3 fogCol = mix(uFogColor, vec3(1.0, 0.88, 0.72), sunScatter * 0.45);
 
             vec3 finalCol = mix(lit, fogCol, fogAmt);
@@ -1227,7 +1289,7 @@
           }
         `;
 
-        // 3) Procedural Sky Dome Shader
+        // 3) Procedural Sky Dome Shader (Early-Z friendly: forces depth near far plane)
         const skyVS = `
           attribute vec3 aPos;
           uniform mat4 uProjView;
@@ -1235,8 +1297,8 @@
           varying vec3 vDir;
           void main() {
             vDir = normalize(aPos);
-            vec4 wp = vec4(uCamPos + aPos * 420.0, 1.0);
-            gl_Position = uProjView * wp;
+            vec4 clipPos = uProjView * vec4(uCamPos + aPos * 100.0, 1.0);
+            gl_Position = vec4(clipPos.xy, clipPos.w * 0.999999, clipPos.w);
           }
         `;
 
@@ -1264,20 +1326,25 @@
           void main() {
             vec3 d = normalize(vDir);
             float h = clamp(d.y, 0.0, 1.0);
+            float sh = sqrt(h);
 
             vec3 horizonCol = vec3(0.97, 0.83, 0.67);
             vec3 midSkyCol  = vec3(0.55, 0.77, 0.91);
             vec3 zenithCol  = vec3(0.22, 0.48, 0.76);
             vec3 belowCol   = vec3(0.76, 0.72, 0.68);
 
-            vec3 col = mix(horizonCol, midSkyCol, pow(h, 0.52));
-            col = mix(col, zenithCol, pow(h, 1.45));
+            vec3 col = mix(horizonCol, midSkyCol, sh);
+            col = mix(col, zenithCol, h * sh);
             if (d.y < 0.0) {
               col = mix(horizonCol, belowCol, clamp(-d.y * 4.0, 0.0, 1.0));
             }
 
             float sunCos = max(dot(d, normalize(uSunDir)), 0.0);
-            float halo = pow(sunCos, 6.0) * 0.36 + pow(sunCos, 42.0) * 0.45;
+            float sc2 = sunCos * sunCos;
+            float sc6 = sc2 * sc2 * sc2;
+            float sc12 = sc6 * sc6;
+            float sc36 = sc12 * sc12 * sc12;
+            float halo = sc6 * 0.36 + sc36 * sc6 * 0.45;
             float disc = smoothstep(0.9972, 0.9986, sunCos);
             col += vec3(1.0, 0.85, 0.62) * halo;
             col = mix(col, vec3(1.0, 0.98, 0.9), disc);
@@ -1286,7 +1353,7 @@
               vec2 uv = d.xz / (d.y + 0.16) * 1.1 + vec2(uTime * 0.008, uTime * 0.003);
               float n = vnoise(uv) * 0.6 + vnoise(uv * 2.3 + 4.1) * 0.4;
               float cloud = smoothstep(0.57, 0.78, n) * smoothstep(0.04, 0.24, d.y) * smoothstep(0.95, 0.35, d.y);
-              vec3 cloudCol = mix(vec3(1.0, 0.95, 0.90), vec3(1.0, 0.86, 0.74), pow(sunCos, 2.0));
+              vec3 cloudCol = mix(vec3(1.0, 0.95, 0.90), vec3(1.0, 0.86, 0.74), sc2);
               col = mix(col, cloudCol, cloud * 0.52);
             }
 
@@ -1338,12 +1405,19 @@
             float dMix = clamp(vDepth / 4.8, 0.0, 1.0);
             vec3 waterCol = mix(shallowCol, deepCol, dMix);
 
-            float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+            float fv = 1.0 - max(dot(N, V), 0.0);
+            float fresnel = fv * fv * fv;
             vec3 skyReflect = vec3(0.78, 0.87, 0.94);
             waterCol = mix(waterCol, skyReflect, fresnel * 0.55);
 
             vec3 H = normalize(L + V);
-            float spec = pow(max(dot(N, H), 0.0), 96.0);
+            float nh = max(dot(N, H), 0.0);
+            float nh2 = nh * nh;
+            float nh4 = nh2 * nh2;
+            float nh8 = nh4 * nh4;
+            float nh16 = nh8 * nh8;
+            float nh32 = nh16 * nh16;
+            float spec = nh32 * nh32 * nh32;
             waterCol += vec3(1.0, 0.94, 0.8) * spec * 0.85;
 
             float foamWave = sin(vDepth * 7.0 - uTime * 2.8 + vWorldPos.x * 0.25) * 0.5 + 0.5;
@@ -1351,7 +1425,8 @@
             waterCol = mix(waterCol, vec3(0.96, 0.98, 1.0), clamp(shoreFoam, 0.0, 0.85));
 
             float dist = length(uCamPos - vWorldPos);
-            float fogAmt = clamp(1.0 - exp(-pow(dist * uFogDensity, 1.55)), 0.0, 0.95);
+            float fd = dist * uFogDensity;
+            float fogAmt = clamp(1.0 - exp(-fd * fd * 1.15), 0.0, 0.95);
             vec3 finalCol = mix(waterCol, uFogColor, fogAmt);
 
             float alpha = clamp(0.68 + dMix * 0.24 + shoreFoam * 0.2, 0.0, 0.93) * smoothstep(-0.1, 0.22, vDepth);
@@ -1554,12 +1629,13 @@
     const Terrain = {
       mesh: null,
       LANDMARKS: {
-        village:    { x: -34, z: -8,  cn: '晨风村',   en: 'Dawnwind Village' },
-        lake:       { x: 12,  z: -10, cn: '镜湖',     en: 'Mirror Lake' },
-        lighthouse: { x: 60,  z: 24,  cn: '灯塔岬',   en: 'Beacon Cape' },
-        bay:        { x: 42,  z: 62,  cn: '晴光海湾', en: 'Sunlit Bay' },
-        pines:      { x: -64, z: -48, cn: '低语林坡', en: 'Whispering Pines' },
-        northRidge: { x: 14,  z: -74, cn: '北境雪望', en: 'Northern Ridge' }
+        overlook:   { x: -56, z: 38,  cn: '晨风观景崖', en: 'Dawnwind Overlook' },
+        village:    { x: -34, z: -8,  cn: '晨风村',     en: 'Dawnwind Village' },
+        lake:       { x: 12,  z: -10, cn: '镜湖',       en: 'Mirror Lake' },
+        lighthouse: { x: 60,  z: 24,  cn: '灯塔岬',     en: 'Beacon Cape' },
+        bay:        { x: 42,  z: 62,  cn: '晴光海湾',   en: 'Sunlit Bay' },
+        pines:      { x: -64, z: -48, cn: '低语林坡',   en: 'Whispering Pines' },
+        northRidge: { x: 14,  z: -74, cn: '北境雪望',   en: 'Northern Ridge' }
       },
 
       _hash(ix, iz) {
@@ -1619,18 +1695,15 @@
         const tNeck = clamp(((x - 28) * 30 + (z - 18) * 6) / (30 * 30 + 6 * 6), 0, 1);
         const nx = 28 + 30 * tNeck, nz = 18 + 6 * tNeck;
         const dNeck = Math.hypot(x - nx, z - nz);
-        const neckRidge = Math.exp(-(dNeck * dNeck) / (2 * 10.5 * 10.5));
-        h = Math.max(h, lerp(-2.5, 4.4 + tNeck * 5.2, neckRidge));
+        const neckMask = Math.exp(-(dNeck * dNeck) / (2 * 6.2 * 6.2));
+        h = Math.max(h, -2.5 + neckMask * 5.2);
 
-        const capeFlat = 1.0 - ramp(dCape, 4.5, 11.5);
-        h = lerp(h, 10.6, capeFlat * 0.92);
-
-        // 5. Mirror Lake basin at (12, -10)
+        // 5. Mirror Lake basin at (12, -10) with gentle sandy-grass slopes
         const lx = (x - 12) / 21.5;
         const lz = (z + 10) / 17.5;
         const lakeNoise = this.fbm(x * 0.06, z * 0.06, 2) * 0.16;
         const dLake = Math.hypot(lx, lz) + lakeNoise;
-        const lakeCarve = 1.0 - ramp(dLake, 0.58, 1.15);
+        const lakeCarve = 1.0 - ramp(dLake, 0.46, 1.38);
         h = lerp(h, -3.9, lakeCarve);
 
         // 6. Dawnwind Village gentle terrace at (-34, -8)
@@ -1638,10 +1711,16 @@
         const vilFlat = 1.0 - ramp(dVil, 13.5, 28.0);
         h = lerp(h, 6.8, vilFlat * 0.88);
 
-        // 7. Gentle spawn meadow at (-10, 26)
-        const dSpawn = Math.hypot(x + 10, z - 26);
-        const spawnFlat = 1.0 - ramp(dSpawn, 6.0, 16.0);
-        h = lerp(h, 5.6, spawnFlat * 0.6);
+        // 7. Dawnwind Overlook Cliff at (-56, 38) — elevated panoramic vista over the valley
+        const dOverlook = Math.hypot(x + 56, z - 38);
+        const overlookBlend = 1.0 - ramp(dOverlook, 6.2, 24.5);
+        h = Math.max(h, lerp(h, 18.2, overlookBlend));
+        // Gentle descending trail toward the village for walking or leap-gliding
+        const tTrail = clamp(((x + 56) * 16 + (z - 38) * -24) / (16 * 16 + 24 * 24), 0, 1);
+        const tx = -56 + 16 * tTrail, tz = 38 - 24 * tTrail;
+        const dTrail = Math.hypot(x - tx, z - tz);
+        const trailMask = Math.exp(-(dTrail * dTrail) / (2 * 8.5 * 8.5)) * ramp(dOverlook, 5.0, 11.5);
+        h = lerp(h, lerp(16.8, 7.6, tTrail), trailMask * 0.48);
 
         return h;
       },
@@ -1667,6 +1746,7 @@
       },
 
       getAreaInfo(x, z) {
+        if (Math.hypot(x + 56, z - 38) < 17) return this.LANDMARKS.overlook;
         if (Math.hypot(x + 34, z + 8) < 27) return this.LANDMARKS.village;
         if (Math.hypot(x - 60, z - 24) < 23) return this.LANDMARKS.lighthouse;
         if (Math.hypot((x - 12) / 26, (z + 10) / 22) < 1.18) return this.LANDMARKS.lake;
@@ -1679,8 +1759,8 @@
       _pickFaceColor(avgY, ny, cx, cz) {
         const v = this._noise2D(cx * 0.14, cz * 0.14) * 0.045;
         if (avgY < -0.5) return [0.28 + v, 0.50 + v, 0.54 + v];
-        if (avgY < 1.25 && ny > 0.78) return [0.90 + v, 0.82 + v, 0.62 + v];
-        if (ny < 0.81) return [0.57 + v, 0.54 + v, 0.51 + v];
+        if (avgY < 1.35 && ny > 0.70) return [0.91 + v, 0.83 + v, 0.63 + v];
+        if (ny < 0.75 || (ny < 0.81 && avgY > 4.2)) return [0.57 + v, 0.54 + v, 0.51 + v];
         if (Math.hypot(cx + 34, cz + 8) < 9.5) return [0.76 + v, 0.72 + v, 0.64 + v];
         if (avgY > 22.0) return [0.87 + v, 0.90 + v, 0.93 + v];
         if (avgY > 13.5) return [0.36 + v, 0.58 + v, 0.31 + v];
@@ -2248,10 +2328,10 @@
           [[0.36, 0.74, 0.52], [0.98, 0.86, 0.42]]
         ];
         const configs = [
-          { cx: 10,  cz: -12, r: 28, baseY: 36, speed:  0.11, phase: 0.2, scale: 1.15 },
-          { cx: -28, cz: -24, r: 22, baseY: 44, speed: -0.09, phase: 2.1, scale: 1.0  },
-          { cx: 48,  cz:  10, r: 24, baseY: 34, speed:  0.13, phase: 4.0, scale: 0.95 },
-          { cx: -5,  cz: -60, r: 34, baseY: 50, speed: -0.07, phase: 5.2, scale: 1.25 }
+          { cx: 10,  cz: -12, r: 28, baseY: 36, speed:  0.11, phase: 0.20, scale: 1.15 },
+          { cx: -28, cz: -24, r: 22, baseY: 38, speed: -0.09, phase: 1.55, scale: 1.05 },
+          { cx: 48,  cz:  10, r: 24, baseY: 35, speed:  0.13, phase: 5.55, scale: 1.0  },
+          { cx: -5,  cz: -60, r: 34, baseY: 48, speed: -0.07, phase: 5.20, scale: 1.25 }
         ];
 
         palettes.forEach((pal, idx) => {
@@ -2292,6 +2372,7 @@
       },
 
       _buildInstancedFoliageAndRocks(gl, rng) {
+        const isSoft = Renderer.isSoftware;
         const pineMb = new MeshBuilder();
         pineMb.addFrustum(0, -0.2, 0, 1.6, 0.34, 0.22, 6, [0.46, 0.31, 0.20]);
         pineMb.addFrustum(0, 1.2, 0, 3.6, 1.85, 0.0, 7, [0.22, 0.48, 0.30]);
@@ -2300,22 +2381,55 @@
 
         const leafMb = new MeshBuilder();
         leafMb.addFrustum(0, -0.2, 0, 2.1, 0.32, 0.20, 6, [0.49, 0.34, 0.21]);
-        leafMb.addLowPolySphere(0, 3.1, 0, 1.65, 1.55, 1.65, 4, 7, [0.44, 0.72, 0.32], 0.14, rng);
-        leafMb.addLowPolySphere(0.75, 2.5, 0.45, 1.05, 0.95, 1.05, 3, 6, [0.52, 0.77, 0.35], 0.12, rng);
+        leafMb.addLowPolySphere(0, 3.1, 0, 1.65, 1.55, 1.65, isSoft ? 3 : 4, isSoft ? 6 : 7, [0.44, 0.72, 0.32], 0.14, rng);
+        leafMb.addLowPolySphere(0.75, 2.5, 0.45, 1.05, 0.95, 1.05, 3, isSoft ? 5 : 6, [0.52, 0.77, 0.35], 0.12, rng);
 
         const rockMb = new MeshBuilder();
         rockMb.addLowPolySphere(0, 0.35, 0, 1.15, 0.78, 1.0, 3, 6, [0.60, 0.59, 0.57], 0.36, rng);
 
         const pineInst = [], leafInst = [], rockInst = [];
+
+        // Intentional foreground framing on Dawnwind Overlook Cliff left/right edges
+        const framePines = [
+          { x: -56.8, z: 27.5, scale: 0.86, yaw: 0.7, tiltX: -0.04, tiltZ: 0.03, tint: 0.96 },
+          { x: -45.5, z: 43.2, scale: 0.82, yaw: 2.3, tiltX: 0.03, tiltZ: -0.03, tint: 0.94 }
+        ];
+        framePines.forEach((fp) => {
+          pineInst.push({ ...fp, y: Terrain.getHeight(fp.x, fp.z) - 0.2 });
+        });
+        const frameRocks = [
+          { x: -55.8, z: 30.8, scale: 1.05, yaw: 1.2, tiltX: 0.06, tiltZ: -0.05, tint: 0.96 },
+          { x: -49.0, z: 38.8, scale: 0.92, yaw: 3.8, tiltX: -0.05, tiltZ: 0.07, tint: 0.92 }
+        ];
+        frameRocks.forEach((fr) => {
+          rockInst.push({ ...fr, y: Terrain.getHeight(fr.x, fr.z) - 0.25 });
+        });
+
+        // View corridor direction from Dawnwind Overlook (-56, 38) across the valley
+        const viewFx = -Math.sin(CONFIG.SPAWN.yaw);
+        const viewFz = -Math.cos(CONFIG.SPAWN.yaw);
+
         const isClearOfLandmarks = (x, z) => {
           if (Math.hypot(x + 34, z + 8) < 22) return false;
           if (Math.hypot(x - 60, z - 24) < 13) return false;
-          if (Math.hypot(x + 10, z - 26) < 9) return false;
           if (Math.hypot(x + 5, z + 10) < 7.5) return false;
+          // Clear immediate Overlook Cliff summit & panoramic sightline corridor
+          const ox = x - CONFIG.SPAWN.x;
+          const oz = z - CONFIG.SPAWN.z;
+          const dSpawn = Math.hypot(ox, oz);
+          if (dSpawn < 12.0) return false;
+          if (dSpawn < 38.0) {
+            const align = (ox * viewFx + oz * viewFz) / dSpawn;
+            if (align > 0.78) return false;
+          }
           return true;
         };
 
-        for (let tries = 0; tries < 900 && pineInst.length < 210; tries++) {
+        const maxPines = isSoft ? 110 : 210;
+        const maxLeaf = isSoft ? 55 : 105;
+        const maxRocks = isSoft ? 70 : 140;
+
+        for (let tries = 0; tries < 900 && pineInst.length < maxPines; tries++) {
           const x = (rng() * 2 - 1) * 118;
           const z = (rng() * 2 - 1) * 118;
           if (!isClearOfLandmarks(x, z)) continue;
@@ -2334,7 +2448,7 @@
           });
         }
 
-        for (let tries = 0; tries < 700 && leafInst.length < 105; tries++) {
+        for (let tries = 0; tries < 700 && leafInst.length < maxLeaf; tries++) {
           const x = (rng() * 2 - 1) * 105;
           const z = (rng() * 2 - 1) * 105;
           if (!isClearOfLandmarks(x, z)) continue;
@@ -2352,7 +2466,7 @@
           });
         }
 
-        for (let tries = 0; tries < 750 && rockInst.length < 140; tries++) {
+        for (let tries = 0; tries < 750 && rockInst.length < maxRocks; tries++) {
           const x = (rng() * 2 - 1) * 118;
           const z = (rng() * 2 - 1) * 118;
           if (!isClearOfLandmarks(x, z)) continue;
@@ -2481,7 +2595,7 @@
         if (preserveCollectibles && this.shards.length > 0) return;
 
         const coords = [
-          [-6,   14, '初见微光'],        // 1. Ahead of spawn
+          [-48,  30, '观景崖微光'],       // 1. Overlook cliff front lip (guides first leap/glide)
           [-34, -4.6, '晨风村水井'],     // 2. Village plaza in front of well (clear of well collider)
           [-47, -19, '村西山坡'],        // 3. West village garden
           [ -2, -10, '镜湖木栈道'],      // 4. Mirror Lake walkable pier
@@ -2645,11 +2759,11 @@
           Mat4.fromTRS(this.tmpMat, activeQuest.x, activeQuest.y + 0.08, activeQuest.z, -time * 0.4, 0, 0, ringScale, 1.0, ringScale);
           Renderer.drawMesh(this.questRingMesh, this.tmpMat, camPos, 0.95, 0.24);
         }
-
-        // 5 Updraft Thermals: Subtle rising wind-current rings & wisps
+        // 5 Updraft Thermals: Subtle rising wind-current rings & wisps (scaled cleanly for soft tier)
+        const ringCount = Renderer.isSoftware ? 3 : 4;
+        const wispCount = Renderer.isSoftware ? 3 : 5;
         for (let i = 0; i < this.thermals.length; i++) {
           const th = this.thermals[i];
-          const ringCount = 4;
           for (let k = 0; k < ringCount; k++) {
             const prog = (time * 0.24 + k / ringCount + th.phase * 0.17) % 1.0;
             const y = th.baseY + prog * th.height;
@@ -2662,14 +2776,14 @@
             Renderer.drawMesh(this.thermalRingMesh, this.tmpMat, camPos, 0.92, alpha);
           }
 
-          // 5 delicate rising wind wisps per thermal
-          for (let w = 0; w < 5; w++) {
-            const prog = (time * 0.34 + w * 0.2 + th.phase * 0.31) % 1.0;
+          // Delicate rising wind wisps per thermal
+          for (let w = 0; w < wispCount; w++) {
+            const prog = (time * 0.34 + w / wispCount + th.phase * 0.31) % 1.0;
             const y = th.baseY + prog * th.height;
             const fade = Math.sin(prog * Math.PI);
             const alpha = fade * 0.18;
             if (alpha < 0.02) continue;
-            const ang = time * 1.35 + w * 1.256 + th.phase;
+            const ang = time * 1.35 + w * (Math.PI * 2 / wispCount) + th.phase;
             const rad = th.radius * (0.35 + 0.35 * ((w % 2) ? 1 : 0.6));
             const wx = th.x + Math.cos(ang) * rad;
             const wz = th.z + Math.sin(ang) * rad;
@@ -2786,17 +2900,18 @@
         this.z = CONFIG.SPAWN.z;
         this.y = Terrain.getWalkableHeight(this.x, this.z);
         this.vx = this.vy = this.vz = 0;
-        this.facing = Math.PI;
+        this.facing = CONFIG.SPAWN.facing;
         this.grounded = true;
         this.gliding = false;
         this.inThermal = false;
         this.gliderOpenAnim = 0;
         this.bankRoll = 0;
         Camera.yaw = CONFIG.SPAWN.yaw;
-        Camera.pitch = 0.34;
-        Camera.targetDist = 9.5;
-        Camera.dist = 9.5;
-        Camera.smoothSafeDist = 9.5;
+        Camera.pitch = 0.07;
+        Camera.targetDist = 6.8;
+        Camera.dist = 6.8;
+        Camera.smoothSafeDist = 6.8;
+        Camera.initialized = false;
       },
 
       // Space action: Jump on ground, toggle Glider while airborne
@@ -3031,12 +3146,14 @@
         // Overhead Delta Glider Wing (smoothly scales in/out)
         if (this.gliderOpenAnim > 0.02) {
           const gScale = this.gliderOpenAnim;
-          const gPos = worldOff(0, 2.15, 0.05);
-          const pitchTilt = this.inThermal ? -0.16 : 0.07;
+          const glidePitch = this.inThermal ? -0.14 : 0.08;
+          const gPos = worldOff(0, 2.08 + bob * 0.3, 0.04);
           Mat4.fromTRS(
             this.tmpMat,
             gPos[0], gPos[1], gPos[2],
-            this.facing, pitchTilt, this.bankRoll,
+            this.facing,
+            glidePitch,
+            this.bankRoll,
             gScale, gScale, gScale
           );
           Renderer.drawMesh(this.parts.glider, this.tmpMat, camPos);
@@ -3044,29 +3161,42 @@
       }
     };
 
-    // Third-person Orbit Camera with Terrain/Building Anti-Clipping & Anti-Popping Damping
+    // Third-person Orbit Camera with Over-Shoulder Framing, Anti-Clipping & Anti-Popping Damping
     const Camera = {
       yaw: CONFIG.SPAWN.yaw,
-      pitch: 0.34,
-      dist: 9.5,
-      targetDist: 9.5,
-      smoothSafeDist: 9.5,
-      minDist: 4.5,
+      pitch: 0.07,
+      dist: 6.8,
+      targetDist: 6.8,
+      smoothSafeDist: 6.8,
+      minDist: 4.0,
       maxDist: 20.0,
-      pos: [0, 8, 12],
-      target: [0, 5, 0],
+      pos: [0, 20, 42],
+      target: [0, 18, 38],
+      initialized: false,
       dragging: false,
       lastX: 0,
       lastY: 0,
 
       update(dt, player) {
-        const desiredTx = player.x;
-        const desiredTy = player.y + (player.gliding ? 2.1 : 1.85);
-        const desiredTz = player.z;
-        const followRate = Math.min(1, dt * 12);
-        this.target[0] = lerp(this.target[0], desiredTx, followRate);
-        this.target[1] = lerp(this.target[1], desiredTy, followRate);
-        this.target[2] = lerp(this.target[2], desiredTz, followRate);
+        // Subtle over-the-shoulder rule-of-thirds offset so character sits in lower-left third
+        const rightX = Math.cos(this.yaw);
+        const rightZ = -Math.sin(this.yaw);
+        const shoulderOffset = 0.45;
+        const desiredTx = player.x + rightX * shoulderOffset;
+        const desiredTy = player.y + (player.gliding ? 2.45 : 2.35);
+        const desiredTz = player.z + rightZ * shoulderOffset;
+
+        if (!this.initialized) {
+          this.target[0] = desiredTx;
+          this.target[1] = desiredTy;
+          this.target[2] = desiredTz;
+          this.initialized = true;
+        } else {
+          const followRate = Math.min(1, dt * 12);
+          this.target[0] = lerp(this.target[0], desiredTx, followRate);
+          this.target[1] = lerp(this.target[1], desiredTy, followRate);
+          this.target[2] = lerp(this.target[2], desiredTz, followRate);
+        }
 
         this.dist = lerp(this.dist, this.targetDist, Math.min(1, dt * 10));
 
@@ -3129,6 +3259,8 @@
       toastTimer: 0,
       popTimerId: 0,
       questFlashId: 0,
+      hud2dAccum: 0,
+      hud2dDrawnOnce: false,
       minimapCanvas: null,
       minimapCtx: null,
       minimapBg: null,
@@ -3305,14 +3437,27 @@
             : '滑翔中 · 空中 Space 收翼';
           if (this.elTouchJump) this.elTouchJump.textContent = '收翼';
         } else {
-          this.elGlidePill.classList.remove('visible', 'thermal');
-          if (this.elTouchJump) {
-            this.elTouchJump.textContent = player.grounded ? '跳跃' : '滑翔';
+          const groundY = Math.max(Terrain.getWalkableHeight(player.x, player.z), CONFIG.WATER_Y - 0.55);
+          const airborneHigh = !player.grounded && (player.y - groundY > 0.95);
+          if (airborneHigh) {
+            this.elGlidePill.classList.add('visible');
+            this.elGlidePill.classList.remove('thermal');
+            this.elGlideText.textContent = '空中按 Space 展开滑翔翼';
+            if (this.elTouchJump) this.elTouchJump.textContent = '滑翔';
+          } else {
+            this.elGlidePill.classList.remove('visible', 'thermal');
+            if (this.elTouchJump) this.elTouchJump.textContent = '跳跃';
           }
         }
 
-        this._drawMinimap(time, player, camera);
-        this._drawCompass(time, player, camera);
+        // Throttle 2D Minimap & Compass redraws to 20Hz on software renderer; hardware draws every frame
+        this.hud2dAccum += dt;
+        if (!this.hud2dDrawnOnce || !Renderer.isSoftware || this.hud2dAccum >= 0.05) {
+          this.hud2dAccum = 0;
+          this.hud2dDrawnOnce = true;
+          this._drawMinimap(time, player, camera);
+          this._drawCompass(time, player, camera);
+        }
       },
 
       _drawStar(ctx, cx, cy, outerR, innerR, points = 4) {
@@ -3538,7 +3683,10 @@
       elapsed: 0,
       rafId: 0,
       contextLost: false,
-      fovCurrent: 56,
+      fovCurrent: 58,
+      perfFrames: 0,
+      perfTimeSum: 0,
+      perfChecked: false,
 
       start() {
         try {
@@ -3561,7 +3709,7 @@
           this._handleResize();
 
           this.lastTime = performance.now();
-          HUD.showToast('欢迎来到晨风谷地 · Dawnwind Valley v0.2');
+          HUD.showToast('欢迎来到晨风观景崖 · Dawnwind Valley v0.3.1');
           this.rafId = requestAnimationFrame((t) => this._loop(t));
         } catch (err) {
           console.error(err);
@@ -3618,8 +3766,9 @@
       _handleResize() {
         if (this.contextLost || !Renderer.gl) return;
         const dpr = Math.min(window.devicePixelRatio || 1, Renderer.maxDpr);
-        const w = Math.max(1, Math.floor(window.innerWidth * dpr));
-        const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+        const scale = dpr * Renderer.renderScale;
+        const w = Math.max(1, Math.floor(window.innerWidth * scale));
+        const h = Math.max(1, Math.floor(window.innerHeight * scale));
         if (this.canvas.width !== w || this.canvas.height !== h) {
           this.canvas.width = w;
           this.canvas.height = h;
@@ -3704,7 +3853,7 @@
 
         document.getElementById('btn-reset').addEventListener('click', () => {
           Player.resetPosition();
-          HUD.showToast('已返回晨风谷地起点');
+          HUD.showToast('已返回晨风观景崖起点');
         });
 
         this._bindTouchControls();
@@ -3818,9 +3967,23 @@
         if (this.contextLost) return;
 
         // Clamp frame delta to prevent physics spikes on tab switch or software frame hiccups
-        const dt = Math.min(Math.max((now - this.lastTime) / 1000, 0.001), CONFIG.MAX_DT);
+        const rawDt = (now - this.lastTime) / 1000;
+        const dt = Math.min(Math.max(rawDt, 0.001), CONFIG.MAX_DT);
         this.lastTime = now;
         this.elapsed += dt;
+
+        // Runtime auto-fallback safety net: if unflagged slow software renderer < 9 FPS over first 30 frames
+        if (!this.perfChecked && !Renderer.isSoftware && rawDt > 0.001 && rawDt < 0.25) {
+          this.perfFrames++;
+          this.perfTimeSum += rawDt;
+          if (this.perfFrames >= 30) {
+            this.perfChecked = true;
+            const avgFps = this.perfFrames / Math.max(0.001, this.perfTimeSum);
+            if (avgFps < 9.0 && Renderer.enableSoftFallback()) {
+              this._handleResize();
+            }
+          }
+        }
 
         // 1. Update simulation
         Player.update(dt);
@@ -3828,16 +3991,16 @@
         Camera.update(dt, Player);
         WorldProps.update(dt, this.elapsed, Player);
 
-        // 2. Render 3D scene
+        // 2. Render 3D scene (Early-Z order: opaque geometry first, sky dome after to skip occluded pixels)
         const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-        const targetFov = 56 + Player.speedRatio * 4.5 + Player.gliderOpenAnim * 6.5;
+        const targetFov = 58 + Player.speedRatio * 4.5 + Player.gliderOpenAnim * 6.5;
         this.fovCurrent = lerp(this.fovCurrent, targetFov, Math.min(1, dt * 6.5));
         Renderer.beginFrame(Camera.pos, Camera.target, this.fovCurrent * (Math.PI / 180), aspect);
 
-        Sky.renderSky(Camera.pos, this.elapsed);
         Renderer.drawMesh(Terrain.mesh, Renderer.identityMat, Camera.pos);
         WorldProps.renderOpaque(Camera.pos, this.elapsed);
         Player.render(Camera.pos, this.elapsed);
+        Sky.renderSky(Camera.pos, this.elapsed);
         Sky.renderWater(Camera.pos, this.elapsed);
         WorldProps.renderTranslucent(Camera.pos, this.elapsed);
 
