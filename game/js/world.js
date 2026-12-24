@@ -21,33 +21,42 @@ import {
 // ------------------------------------------------------------------- palette
 
 export const PALETTE = {
-  grassLow: hex(0x57a047),
-  grassHigh: hex(0x74b854),
-  grassDry: hex(0xb9c65e),
-  forestFloor: hex(0x4d8a4a),
-  sand: hex(0xe8d29a),
-  rock: hex(0x8d8fa3),
-  rockDark: hex(0x5d6070),
-  snow: hex(0xf4f7fb),
-  dirt: hex(0xb08954),
-  plaza: hex(0xd9c49a),
+  grassLow: hex(0x5aa445),
+  grassHigh: hex(0x7cc052),
+  grassWarm: hex(0xa8c852),
+  grassDry: hex(0xc7c65e),
+  meadowHigh: hex(0x4f9148),
+  forestFloor: hex(0x447e45),
+  sand: hex(0xeed79f),
+  sandWet: hex(0xcfa972),
+  rock: hex(0x8e91a4),
+  rockWarm: hex(0xa29c98),
+  rockDark: hex(0x575c6e),
+  snow: hex(0xf6f9fd),
+  snowShade: hex(0xdde8f5),
+  dirt: hex(0xb88b54),
+  dirtCenter: hex(0xcda46e),
+  plaza: hex(0xe1cda2),
   obsidian: hex(0x2c2c38),
   trunk: hex(0x7a5230),
-  pine: hex(0x2f7d4f),
-  pineLight: hex(0x3f9e5f),
+  pine: hex(0x2d7b4d),
+  pineLight: hex(0x3fa05e),
   leaf: hex(0x58a84e),
-  autumn: hex(0xe08a3c),
-  cream: hex(0xf3e5c8),
-  plaster: hex(0xeed9b8),
-  roofRed: hex(0xc65a3a),
-  roofTeal: hex(0x3a8a8c),
-  roofSlate: hex(0x5a6a8c),
+  autumn: hex(0xe48a38),
+  cream: hex(0xf5e8cc),
+  plaster: hex(0xefd9b6),
+  plasterWarm: hex(0xf2d2b0),
+  roofRed: hex(0xc85538),
+  roofTeal: hex(0x36888c),
+  roofSlate: hex(0x52658a),
+  roofOchre: hex(0xd98430),
+  roofSage: hex(0x52825e),
   wood: hex(0x9a6b42),
-  woodDark: hex(0x6f4a2c),
+  woodDark: hex(0x6b462a),
   stone: hex(0xa8aabb),
   crystal: hex(0x7fe3e0),
   gold: hex(0xffc93c),
-  lantern: hex(0xffd98a),
+  lantern: hex(0xffdc8e),
   white: hex(0xffffff),
 };
 
@@ -229,31 +238,47 @@ function distToPaths(x, z) {
 
 function terrainColor(x, z, h) {
   const slope = slopeAt(x, z);
-  const patch = valueNoise(x * 0.03 + 40, z * 0.03 - 17) * 0.5 + 0.5;
+  const patch = valueNoise(x * 0.028 + 40, z * 0.028 - 17) * 0.5 + 0.5;
+  const meadow = valueNoise(x * 0.065 - 12, z * 0.065 + 23) * 0.5 + 0.5;
   const fine = valueNoise(x * 0.22, z * 0.22) * 0.5 + 0.5;
 
+  // Warm meadow variation banded by elevation: sunlit valley floor -> highland turf.
   let c = mixColor(PALETTE.grassLow, PALETTE.grassHigh, patch);
-  c = mixColor(c, PALETTE.grassDry, smoothstep(0.72, 0.95, patch) * 0.55);
-  c = mixColor(c, PALETTE.forestFloor, smoothstep(58, 26, dist2d(x, z, 66, 60)) * 0.7);
+  c = mixColor(c, PALETTE.grassWarm, smoothstep(0.48, 0.88, meadow) * smoothstep(22, 7, h) * 0.55);
+  c = mixColor(c, PALETTE.grassDry, smoothstep(0.66, 0.94, patch) * smoothstep(26, 6, h) * 0.55);
+  c = mixColor(c, PALETTE.meadowHigh, smoothstep(13, 27, h) * 0.62);
+  c = mixColor(c, PALETTE.forestFloor, smoothstep(58, 24, dist2d(x, z, 66, 60)) * 0.72);
 
-  // Rock takes over on steep faces and high ground, snow crowns the peak.
-  c = mixColor(c, PALETTE.rock, smoothstep(0.55, 1.05, slope));
-  c = mixColor(c, PALETTE.rockDark, smoothstep(30, 52, h) * 0.6);
-  c = mixColor(c, PALETTE.snow, smoothstep(40, 54, h + fine * 5));
+  // Rocky peaks & cliffs: warm granite on mid ridges, dark slate on steep/high faces.
+  const rockTone = mixColor(PALETTE.rockWarm, PALETTE.rock, smoothstep(18, 38, h));
+  c = mixColor(c, rockTone, smoothstep(0.48, 0.98, slope));
+  c = mixColor(c, PALETTE.rockDark, smoothstep(26, 46, h) * (0.45 + 0.4 * smoothstep(0.4, 0.9, slope)));
+  // Snow caps cling to high elevations and ease off steep rocky cliff ribs.
+  const snowMask = smoothstep(37, 50, h + fine * 4.5 - slope * 6.5);
+  const snowCol = mixColor(PALETTE.snow, PALETTE.snowShade, smoothstep(0.35, 0.85, slope) * 0.55);
+  c = mixColor(c, snowCol, snowMask);
 
   // Obsidian glass around the crest.
   const crestD = dist2d(x, z, 30, -116);
   c = mixColor(c, PALETTE.obsidian, smoothstep(30, 12, crestD) * 0.85);
 
-  // Beaches and lake bed.
-  c = mixColor(c, PALETTE.sand, smoothstep(2.6, 1.1, h));
-  if (h < WATER_Y + 0.2) c = mixColor(c, hex(0x9db98a), 0.5);
+  // Sandy coastal shores, wet sand tide line, and Mirror Lake sandy rim.
+  const shoreSand = smoothstep(3.4, 1.3, h);
+  c = mixColor(c, PALETTE.sand, shoreSand);
+  c = mixColor(c, PALETTE.sandWet, smoothstep(1.4, 0.45, h) * 0.75);
+  const lakeD = dist2d(x, z, LAKE.x, LAKE.z);
+  const lakeShore = smoothstep(23, 17, lakeD) * smoothstep(4.2, 2.0, h);
+  c = mixColor(c, PALETTE.sand, lakeShore * 0.72);
+  if (h < WATER_Y + 0.2) c = mixColor(c, hex(0x88aa8c), 0.52);
 
-  // Dirt paths and the village plaza.
+  // Warm dirt paths with lighter packed center and sunlit village plaza.
   const pathD = distToPaths(x, z);
-  if (h > 2.4) c = mixColor(c, PALETTE.dirt, smoothstep(2.0, 1.0, pathD) * 0.8);
+  if (h > 2.4) {
+    c = mixColor(c, PALETTE.dirt, smoothstep(2.2, 1.0, pathD) * 0.82);
+    c = mixColor(c, PALETTE.dirtCenter, smoothstep(1.15, 0.35, pathD) * 0.5);
+  }
   const plazaD = dist2d(x, z, VILLAGE.x, VILLAGE.z + 2);
-  c = mixColor(c, PALETTE.plaza, smoothstep(15, 10, plazaD) * 0.8);
+  c = mixColor(c, PALETTE.plaza, smoothstep(15.5, 9.5, plazaD) * 0.85);
 
   return scaleColor(c, 0.94 + fine * 0.12);
 }
@@ -594,12 +619,20 @@ export function buildStaticWorld() {
     [14, 41, -1.3], [9, 52, -2.5], [-17, 36, 1.5], [18, 35, -1.6],
     [-4, 24, 0.15], [6, 24, -0.2],
   ];
-  const roofs = [PALETTE.roofRed, PALETTE.roofTeal, PALETTE.roofSlate, hex(0xd9822e)];
-  for (const [hx, hz, yaw] of houseSpots) {
-    const wall = rng() < 0.5 ? PALETTE.cream : PALETTE.plaster;
-    b.place(house(rng, wall, roofs[Math.floor(rng() * roofs.length)]),
+  const roofs = [
+    PALETTE.roofRed,
+    PALETTE.roofTeal,
+    PALETTE.roofSlate,
+    PALETTE.roofOchre,
+    PALETTE.roofSage,
+  ];
+  const walls = [PALETTE.cream, PALETTE.plaster, PALETTE.plasterWarm];
+  houseSpots.forEach(([hx, hz, yaw], idx) => {
+    const wall = jitterColor(walls[idx % walls.length], rng, 0.04);
+    const roof = jitterColor(roofs[(idx + Math.floor(rng() * 2)) % roofs.length], rng, 0.06);
+    b.place(house(rng, wall, roof),
       [hx, groundHeight(hx, hz) - 0.15, hz], yaw);
-  }
+  });
   b.place(greatOak(), [-2, villageY - 0.1, 33], 0.4);
   b.place(marketStall(rng, PALETTE.roofRed), [7.5, villageY, 43], -0.5);
   b.place(marketStall(rng, PALETTE.roofTeal), [-7.5, villageY, 45], 0.55);
