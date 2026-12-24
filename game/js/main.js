@@ -435,6 +435,7 @@ const el = {
   diag: $('diagCard'),
   runPill: $('runPill'),
   styleRank: $('styleRank'),
+  styleRow: $('styleRow'),
   requestPill: $('requestPill'),
   minimap: $('minimap'),
   bigmap: $('bigmap'),
@@ -454,11 +455,26 @@ const el = {
     `<div class="songPip">${i + 1}</div>`).join('');
 }
 
-function toast(message, seconds = 3.6) {
+// Round9 toast discipline: core information is never clobbered by a
+// later system message in the same beat. A busy toast queues ONE
+// pending core message (latest wins, expires if stale); low-priority
+// flavour (Style rank) never queues and never overwrites; urgent
+// messages (Encore) show at once and clear the queue.
+let pendingToast = null;
+function showToast(message, seconds) {
   wakeHud();
   el.toast.textContent = message;
   el.toast.classList.add('show');
   state.toastTimer = seconds;
+}
+function toast(message, seconds = 3.6, priority = 1) {
+  if (priority >= 2) { pendingToast = null; showToast(message, seconds); return; }
+  if (state.toastTimer > 0.3 && el.toast.textContent !== message) {
+    if (priority === 0) return; // flavour: dropped, not queued
+    pendingToast = { message, seconds, expires: state.time + 9 };
+    return;
+  }
+  showToast(message, seconds);
 }
 
 function awardCombo(points, label) {
@@ -671,6 +687,36 @@ function drawMap(canvasEl, base, labelled) {
   ctx.fill();
   ctx.stroke();
   ctx.restore();
+  // Round9 wind arrow (top-left): direction the wind blows toward,
+  // gold and longer during a gust. Map x = east, map y = south.
+  {
+    const cx = labelled ? 26 : 17;
+    const cy = labelled ? 26 : 17;
+    const r = labelled ? 15 : 11;
+    ctx.fillStyle = 'rgba(255,251,240,0.72)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fill();
+    const vx = Math.sin(state.wind.dir);
+    const vy = Math.cos(state.wind.dir);
+    const len = r - (state.wind.gust > 0 ? 2.5 : 4.5);
+    ctx.strokeStyle = state.wind.gust > 0 ? '#e0643a' : '#2e8c8c';
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = labelled ? 3 : 2.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - vx * len * 0.55, cy - vy * len * 0.55);
+    ctx.lineTo(cx + vx * len, cy + vy * len);
+    ctx.stroke();
+    const ha = Math.atan2(vy, vx);
+    ctx.beginPath();
+    ctx.moveTo(cx + vx * (len + 2), cy + vy * (len + 2));
+    ctx.lineTo(cx + Math.cos(ha + 2.6) * 5, cy + Math.sin(ha + 2.6) * 5);
+    ctx.lineTo(cx + Math.cos(ha - 2.6) * 5, cy + Math.sin(ha - 2.6) * 5);
+    ctx.closePath(); ctx.fill();
+    if (labelled) {
+      ctx.fillStyle = '#17303c';
+      ctx.font = '900 10px sans-serif';
+      ctx.fillText(state.wind.gust > 0 ? 'GUST' : 'wind', cx - 11, cy + r + 12);
+    }
+  }
   // north tick
   ctx.fillStyle = '#e0643a';
   ctx.font = `900 ${labelled ? 15 : 11}px sans-serif`;
@@ -714,6 +760,7 @@ window.addEventListener('keydown', (e) => {
       toggleRace();
       break;
     case 'KeyT':
+      if (state.timeShift) { toast('☾ Time is already flowing from the Moondial…', 2, 0); break; }
       presetIndex = (presetIndex + 1) % TIME_PRESETS.length;
       state.timeOfDay = TIME_PRESETS[presetIndex].t;
       toast(`☀ ${TIME_PRESETS[presetIndex].label}`);
@@ -1150,7 +1197,14 @@ function startEncore() {
   state.styleTier = 0;
   state.stylePeak = 0;
   state.dialTurns = 0;
-  for (const v of VILLAGERS) v.requestDone = false;
+  for (const v of VILLAGERS) {
+    v.requestDone = false; v.storyRewarded = false; v.talked = 0; v.waved = false;
+  }
+  for (const c of CRATES) { c.counted = false; c.tilt = 0; c.vel = 0; c.cool = 0; }
+  flock = null; shootingStar = null;
+  pendingToast = null; state.toastTimer = 0;
+  el.songCard.classList.remove('pulse');
+  el.flash.style.opacity = '0';
   state.comboLabel = '';
   state.score = 0;
   state.endingShown = false;
@@ -1235,7 +1289,7 @@ function startEncore() {
   const mod = encoreModifier();
   toast(`♪ Encore #${state.encore} — ${mod.name}: new song order, run timer on` +
     (state.runBest ? ` · best ${formatTime(state.runBest)}` : '') +
-    '. Elder Rowan waits under the great oak.', 6);
+    '. Elder Rowan waits under the great oak.', 6, 2);
   sound.questDone();
   wakeHud();
 }
@@ -1916,6 +1970,12 @@ const DIALS = [
 ];
 let dialSpin = 0;
 function turnMoondial(dial) {
+  // Round9: one turn at a time. Re-turning mid-shift used to stack
+  // day/moon-phase advances (and farm Bram's request counter).
+  if (state.timeShift) {
+    toast('☾ The Moondial is still turning — let time finish flowing.', 2.2, 0);
+    return;
+  }
   state.dialTurns++;
   const cur = state.timeOfDay;
   let next = DIAL_STOPS.find((s) => s.t > cur + 0.02) || DIAL_STOPS[0];
@@ -1998,7 +2058,11 @@ function talkTo(v) {
   sound.dialogue();
   let line = `${v.name}: "${v.lines[v.talked % v.lines.length]}"`;
   const req = VILLAGER_REQUESTS[v.name];
-  if (req && !v.requestDone
+  // Round9: never offer a feat that can no longer happen (Mira's
+  // boosted collect once every moonshard already sings).
+  const impossible = req && req.kind === 'boosted'
+    && state.moonTaken.size >= MOONSHARDS.length;
+  if (req && !impossible && !v.requestDone
       && (!state.request || state.request.villager !== v.name)) {
     state.request = { villager: v.name, kind: req.kind, text: req.text,
       base: req.counter() };
@@ -2074,7 +2138,11 @@ function pokeObject(id) {
     sound.windmillCreak();
     spawnParticles(-40, groundHeight(-40, 12) + 8.4, 12, 34, hex(0xbfeef2),
       { speed: 3.4, up: 2.2, life: 1.1, gravity: -0.6, size: 0.55 });
-    toast('The windmill sails spin up — a gust blows toward your objective! Glide with it!', 4.5);
+    const targetLabel = environmentAt(state.timeOfDay).night > 0.45 && att >= 0
+      ? `#${moonOrderPos(att)} ${MOON_NAMES[att]}`
+      : (LANDMARKS[state.questIndex]?.name || 'the village');
+    toast(`🌬 Gust! The sails loose a 10 s wind toward ${targetLabel} ` +
+      `${dirArrow(target.x, target.z)} — glide with it for free speed!`, 4.5);
     if (objectState.windmill === 1) awardCombo(50, 'WINDMILL GUST');
   } else if (id === 'lighthouse') {
     beamSweep = !beamSweep; objectState.lighthouse++;
@@ -2132,24 +2200,39 @@ function styleRank() {
 // once per moonshard) — toys become a planned route, not luck.
 function computeRoute(env) {
   const att = attunedMoonIndex();
-  if (env.night <= 0.45 || state.resonance <= 0 || att < 0
+  // Round9 boundaries: no route planning during a race (the race card
+  // owns the screen; planning resumes if the chain survives), and no
+  // detour suggestion when the shard itself is already close.
+  if (env.night <= 0.45 || state.resonance <= 0 || att < 0 || race.active
       || state.routeClaimedFor === att) { state.routeToy = null; return; }
   const focus = focusPos();
   const target = MOONSHARDS[att];
   const direct = dist2d(focus[0], focus[2], target.x, target.z);
+  if (direct < 14) { state.routeToy = null; return; }
   const candidates = [
     ...JUMP_PADS.map((t) => ({ ...t, type: 'pad', icon: '🍄', lift: 0 })),
     ...BOOST_STRIPS.map((t) => ({ ...t, type: 'strip', icon: '⚡', lift: 0 })),
-    ...BOOST_RINGS.map((t) => ({ ...t, type: 'ring', icon: '◎' })),
+    // The rover cannot thread a glider ring: never route it through one.
+    ...(roverState.active ? []
+      : BOOST_RINGS.map((t) => ({ ...t, type: 'ring', icon: '◎' }))),
   ];
   let best = null;
   let bestDetour = 55; // only suggest a toy that is genuinely on the way
+  let current = null;
+  let currentDetour = Infinity;
   for (const toy of candidates) {
     const detour = dist2d(focus[0], focus[2], toy.x, toy.z)
       + dist2d(toy.x, toy.z, target.x, target.z) - direct;
     if (detour < bestDetour) { bestDetour = detour; best = toy; }
+    if (state.routeToy && toy.name === state.routeToy.name) {
+      current = toy; currentDetour = detour;
+    }
   }
-  state.routeToy = best;
+  // Stickiness: a route the player is already following must not jump
+  // to a marginally-better toy mid-approach (that read as the game
+  // moving the goalposts, and the followed toy paid no bonus).
+  state.routeToy = current && currentDetour < 70
+    && currentDetour <= bestDetour + 18 ? current : best;
 }
 function routeBonusCheck(name) {
   const route = state.routeToy;
@@ -2159,6 +2242,14 @@ function routeBonusCheck(name) {
   state.routeBonuses++;
   state.resonanceTimer += 6;
   sound.routeBonus();
+  const ry = groundHeight(route.x, route.z) + (route.lift || 0);
+  spawnParticles(route.x, ry + 2.2, route.z, 52, PALETTE.gold,
+    { speed: 3.6, up: 3.4, life: 1.1, gravity: -1.2, size: 0.62 });
+  spawnParticles(route.x, ry + 2.2, route.z, 30, hex(0x7fe3e0),
+    { speed: 2.6, up: 4.2, life: 1.2, gravity: -0.8, size: 0.55 });
+  el.songCard.classList.remove('pulse');
+  void el.songCard.offsetWidth; // restart animation
+  el.songCard.classList.add('pulse');
   awardCombo(150, 'ROUTE BONUS');
   toast(`◎ Route bonus! ${name} was on the song route — chain +6 s. ` +
     'Now collect boosted for double resonance!', 4.5);
@@ -2167,24 +2258,48 @@ function routeBonusCheck(name) {
 function updateMastery(dt, env) {
   // Wind: a slow valley breeze that veers through the day; a windmill
   // gust overrides it for 10 s, aimed at the current objective.
-  if (state.wind.gust > 0) {
-    state.wind.gust = Math.max(0, state.wind.gust - dt);
-    state.wind.strength = state.wind.gust > 0 ? 1 : 0.35;
-    const focus = focusPos();
-    if (rng() < dt * 22) {
-      spawnParticles(focus[0] + (rng() - 0.5) * 18, focus[1] + 1 + rng() * 4,
-        focus[2] + (rng() - 0.5) * 18, 1, hex(0xd8f4f6),
-        { speed: 0.3, up: 0.2, life: 0.9, gravity: 0, size: 0.5,
-          vx: Math.sin(state.wind.dir) * 15, vz: Math.cos(state.wind.dir) * 15 });
+  {
+    // Round9 wind made visible: streaks always drift with the breeze
+    // (sparse, slow) and stream hard during a gust, so direction and
+    // strength read at a glance without opening the map.
+    const gusting = state.wind.gust > 0;
+    if (gusting) {
+      state.wind.gust = Math.max(0, state.wind.gust - dt);
+      state.wind.strength = state.wind.gust > 0 ? 1 : 0.35;
+    } else {
+      state.wind.dir = 0.8 + Math.sin(state.time * 0.045) * 0.9;
+      state.wind.strength = 0.35;
     }
-  } else {
-    state.wind.dir = 0.8 + Math.sin(state.time * 0.045) * 0.9;
-    state.wind.strength = 0.35;
+    const focus = focusPos();
+    const rate = (gusting ? 26 : 3.2) * PERF_TIERS[state.perfTier].ambient;
+    if (rng() < dt * rate) {
+      const speed = gusting ? 16 : 6;
+      spawnParticles(
+        focus[0] - Math.sin(state.wind.dir) * 9 + (rng() - 0.5) * 16,
+        focus[1] + 0.8 + rng() * 4.5,
+        focus[2] - Math.cos(state.wind.dir) * 9 + (rng() - 0.5) * 16,
+        1, hex(gusting ? 0xd8f4f6 : 0xeaf6f2),
+        { speed: 0.25, up: 0.15, life: gusting ? 0.95 : 1.5, gravity: 0,
+          size: gusting ? 0.58 : 0.46,
+          vx: Math.sin(state.wind.dir) * speed,
+          vz: Math.cos(state.wind.dir) * speed });
+    }
   }
   // Villager request completion (counter-based, any order, no fail state).
   if (state.request) {
     const req = VILLAGER_REQUESTS[state.request.villager];
-    if (req && req.counter() > state.request.base) {
+    if (req && req.kind === 'boosted'
+        && state.moonTaken.size >= MOONSHARDS.length
+        && req.counter() <= state.request.base) {
+      // The feat can no longer happen this run: retire the request
+      // gracefully instead of leaving a dead pill on screen forever.
+      const v = VILLAGERS.find((x) => x.name === state.request.villager);
+      if (v) v.requestDone = true;
+      state.request = null;
+      toast('★ Mira\'s request rests — every moonshard already sings. ' +
+        'Another villager may have a request for you.', 4.5);
+      wakeHud();
+    } else if (req && req.counter() > state.request.base) {
       const v = VILLAGERS.find((x) => x.name === state.request.villager);
       if (v) {
         v.requestDone = true;
@@ -2210,7 +2325,14 @@ function updateMastery(dt, env) {
     const bonus = 100 * tier;
     state.score += bonus;
     sound.routeBonus();
-    toast(`★ Style rank ${STYLE_RANKS[tier]}! +${bonus} — keep the chain alive!`, 3.6);
+    // Restrained: pulse the rank in place; the toast is low-priority
+    // flavour and yields to any core message already on screen.
+    if (el.styleRank) {
+      el.styleRank.classList.remove('bump');
+      void el.styleRank.offsetWidth;
+      el.styleRank.classList.add('bump');
+    }
+    toast(`★ Style rank ${STYLE_RANKS[tier]}! +${bonus}`, 2.6, 0);
     wakeHud();
   }
 }
@@ -2360,6 +2482,13 @@ function drawRound2(env) {
       + Math.sin(state.time * 3) * 0.4;
     renderer.draw(markerGl, composeMatrix([t.x, ty, t.z], state.time * 2.2, 0, 0, 0.85),
       { alpha: 0.95, unlit: true });
+    // Pulsing ground ring: "go here" reads even when the diamond is
+    // off-screen or hidden behind the toy itself.
+    const ringR = 3.4 + Math.sin(state.time * 3.4) * 0.6;
+    renderer.draw(markerGl, composeMatrix(
+      [t.x, groundHeight(t.x, t.z) + 0.35, t.z], state.time * 1.6, 0, 0,
+      [ringR / 1.85, 0.22, ringR / 1.85]),
+      { alpha: 0.8, unlit: true, doubleSide: true });
   }
   if (state.request) {
     const v = VILLAGERS.find((x) => x.name === state.request.villager);
@@ -3001,7 +3130,16 @@ let hudTimer = 0;
 function updateHud(dt, env) {
   if (state.toastTimer > 0) {
     state.toastTimer -= dt;
-    if (state.toastTimer <= 0) el.toast.classList.remove('show');
+    if (state.toastTimer <= 0) {
+      if (pendingToast && state.time <= pendingToast.expires) {
+        const next = pendingToast;
+        pendingToast = null;
+        showToast(next.message, next.seconds);
+      } else {
+        pendingToast = null;
+        el.toast.classList.remove('show');
+      }
+    }
   }
   if (state.comboTimer > 0) {
     state.comboTimer -= dt;
@@ -3022,11 +3160,27 @@ function updateHud(dt, env) {
   const mins = Math.floor((state.timeOfDay * 24 - hours) * 60);
   const windCard = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'][
     Math.round(((state.wind.dir / TAU) % 1 + 1) % 1 * 8) % 8];
+  // Wind reads relative to where you are looking: ↑ = blowing away
+  // from you (tailwind if you glide that way), ↓ = into your face.
+  const windArrow = dirArrow(
+    focus[0] + Math.sin(state.wind.dir) * 10,
+    focus[2] + Math.cos(state.wind.dir) * 10);
   el.clock.textContent = `${phaseName(state.timeOfDay)} · ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day} · ${MOON_PHASES[state.moonPhase].icon} ${MOON_PHASES[state.moonPhase].name}` +
-    ` · wind ${windCard}${state.wind.gust > 0 ? ' GUST!' : ''}`;
+    ` · wind ${windCard} ${windArrow}` +
+    (state.wind.gust > 0 ? ` GUST ${Math.ceil(state.wind.gust)}s` : '');
   if (el.styleRank) el.styleRank.textContent = styleRank();
+  // Style row appears once it means something (rank C or any mastery
+  // feat); at spawn the stats card stays four calm rows.
+  if (el.styleRow) el.styleRow.style.display =
+    state.stylePeak > 0 || state.requestsDone > 0 || state.routeBonuses > 0
+      ? '' : 'none';
+  document.body.classList.toggle('racing', race.active);
   if (el.requestPill) {
-    el.requestPill.style.display = state.request ? 'block' : 'none';
+    // Contextual: the pill yields the screen during a race or while
+    // an overlay owns it; the request itself stays live underneath.
+    const pillLive = state.request && !race.active && !state.paused
+      && !state.helpOpen && !state.mapOpen;
+    el.requestPill.style.display = pillLive ? 'block' : 'none';
     if (state.request) el.requestPill.textContent =
       `★ ${state.request.villager}: ${state.request.text} (+250)`;
   }
@@ -3116,7 +3270,8 @@ function updateHud(dt, env) {
     el.songHint.textContent = route
       ? `${state.boostWindow > 0 ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s · ` : ''}` +
         `Route: ${route.icon} ${route.name} ${Math.round(dist2d(focus[0], focus[2], route.x, route.z))} m ` +
-        `${dirArrow(route.x, route.z)} → #${moonOrderPos(attuned)} · use it for +6 s Route Bonus`
+        `${dirArrow(route.x, route.z)} then #${moonOrderPos(attuned)} ` +
+        `(${Math.round(dist2d(route.x, route.z, ns.x, ns.z))} m on) · use it: +6 s bonus`
       : state.boostWindow > 0
         ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s — collect now, resonance doubles!`
         : state.resonance > 0
@@ -3212,7 +3367,9 @@ function ambientWorld(dt, env) {
     const spots = [[-11, 30], [11, 29], [-8, 52], [14, 41], [6, 24]];
     const [hx, hz] = spots[Math.floor(rng() * spots.length)];
     spawnParticles(hx + 1.2, groundHeight(hx, hz) + 5.6, hz, 1,
-      hex(0xe8e4da), { speed: 0.3, up: 1.5, life: 3.2, gravity: 0.55, size: 0.85, vx: 0.55 });
+      hex(0xe8e4da), { speed: 0.3, up: 1.5, life: 3.2, gravity: 0.55, size: 0.85,
+        vx: Math.sin(state.wind.dir) * (state.wind.gust > 0 ? 4.5 : 1.3),
+        vz: Math.cos(state.wind.dir) * (state.wind.gust > 0 ? 4.5 : 1.3) });
   }
   sound.updateAmbient(dt, env.night < 0.4, {
     nearVillage: dist2d(focusPos()[0], focusPos()[2], VILLAGE.x, VILLAGE.z) < 42,
@@ -3262,7 +3419,7 @@ function frame(stamp) {
   updateCamera(frozen ? 0.016 : dt);
   const env = environmentAt(state.timeOfDay);
   render(env);
-  updateHud(dt, env);
+  updateHud(frozen ? 0 : dt, env); // toast/combo hold while an overlay owns the screen
   sampleCpu(performance.now() - cpuStart);
 }
 requestAnimationFrame(frame);
