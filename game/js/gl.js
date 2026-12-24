@@ -536,6 +536,20 @@ export class Renderer {
     this._lastFogDensity = -1;
     this._lastCull = null;
     this._derived = null;
+    // Round4: per-frame workload counters + honest GPU identification,
+    // so FPS can be calibrated against actual draw cost and software
+    // rendering (headless SwiftShader etc.) is labelled, not misleading.
+    this.drawCalls = 0;
+    this.triangles = 0;
+    this._lastDrawCalls = 0;
+    this._lastTriangles = 0;
+    let gpu = '';
+    try {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
+    } catch (e) { gpu = ''; }
+    this.gpuName = gpu || 'GPU (renderer masked by browser)';
+    this.isSoftware = /swiftshader|llvmpipe|software|angle \(google/i.test(gpu);
     this.resize();
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
@@ -544,7 +558,10 @@ export class Renderer {
   resize() {
     // round3: performance tiers cap the pixel ratio (High 1.75 /
     // Balanced 1.25 / Performance 1.0) — set from main.js.
-    const dpr = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap || 1.75);
+    // Round4: renderScale makes tiers bite even on DPR-1 displays
+    // (Balanced 0.85x, Performance 0.7x internal resolution).
+    const dpr = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap || 1.75)
+      * (this.renderScale || 1);
     const w = Math.floor(this.canvas.clientWidth * dpr);
     const h = Math.floor(this.canvas.clientHeight * dpr);
     if (this.canvas.width !== w || this.canvas.height !== h) {
@@ -595,8 +612,18 @@ export class Renderer {
   }
 
   // env: { sunDir, sunColor, skyAmbient, groundAmbient, fogColor, fogDensity }
+  stats() {
+    return { drawCalls: this._lastDrawCalls, triangles: this._lastTriangles,
+      pixels: this.canvas.width * this.canvas.height,
+      width: this.canvas.width, height: this.canvas.height };
+  }
+
   beginFrame(env, camPos, yaw, pitch, fov) {
     const gl = this.gl;
+    this._lastDrawCalls = this.drawCalls;
+    this._lastTriangles = this.triangles;
+    this.drawCalls = 0;
+    this.triangles = 0;
     this.resize();
     this.env = env;
     this.camPos = camPos;
@@ -655,6 +682,7 @@ export class Renderer {
       bind(attribs.aPos, mesh.pos);
       bind(attribs.aColor, mesh.col);
       gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      this.drawCalls++; this.triangles += mesh.count / 3;
       gl.depthMask(true);
       return;
     }
@@ -701,6 +729,7 @@ export class Renderer {
     bind(attribs.aNormal, mesh.nor);
     bind(attribs.aColor, mesh.col);
     gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    this.drawCalls++; this.triangles += mesh.count / 3;
     if (alpha < 1) {
       gl.disable(gl.BLEND);
       gl.depthMask(true);
@@ -725,6 +754,7 @@ export class Renderer {
     gl.vertexAttribPointer(attribs.aColor, 4, gl.FLOAT, false, stride, 3 * 4);
     gl.vertexAttribPointer(attribs.aSize, 1, gl.FLOAT, false, stride, 7 * 4);
     gl.drawArrays(gl.POINTS, 0, particles.length / 8);
+    this.drawCalls++;
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }

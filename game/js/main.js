@@ -146,6 +146,17 @@ const state = {
   padLaunches: 0,
   boostHits: 0,
   ringHits: 0,
+  // round4: physics toys x night resonance linkage
+  boostWindow: 0, // seconds left where collecting doubles resonance
+  boostedCollects: 0,
+  ringExtensions: 0,
+  apexResonances: 0,
+  apexArmed: false,
+  // round4: performance calibration (smoothed, spike-proof)
+  fpsMedian: 0,
+  frameP95: 0,
+  perfCalibrated: false,
+  perfSuggested: -1,
 };
 
 const player = {
@@ -210,10 +221,15 @@ let interactQueued = false;
 
 const particles = [];
 const PERF_TIERS = [
-  { name: 'High', dpr: 1.75, particles: 1 },
-  { name: 'Balanced', dpr: 1.25, particles: 0.65 },
-  { name: 'Performance', dpr: 1.0, particles: 0.35 },
+  { name: 'High', dpr: 1.75, scale: 1, particles: 1, ambient: 1, mapEvery: 1 },
+  { name: 'Balanced', dpr: 1.25, scale: 0.85, particles: 0.65, ambient: 0.7, mapEvery: 2 },
+  { name: 'Performance', dpr: 1.0, scale: 0.7, particles: 0.35, ambient: 0.4, mapEvery: 4 },
 ];
+// Round4: tier persists across sessions; switching never touches volume/mute.
+try {
+  const savedTier = Number(localStorage.getItem('dawnwind-perf'));
+  if (savedTier >= 0 && savedTier < PERF_TIERS.length) state.perfTier = savedTier;
+} catch (e) { /* private mode: keep default */ }
 function spawnParticles(x, y, z, count, color, opts = {}) {
   count = Math.max(1, Math.round(count * PERF_TIERS[state.perfTier].particles));
   const speed = opts.speed ?? 3.2;
@@ -772,13 +788,62 @@ function syncSettingsUi() {
 }
 function applyPerfTier() {
   renderer.pixelRatioCap = PERF_TIERS[state.perfTier].dpr;
+  renderer.renderScale = PERF_TIERS[state.perfTier].scale;
+  renderer.resize(); // resolution change is immediate and visible
+  try { localStorage.setItem('dawnwind-perf', String(state.perfTier)); } catch (e) {}
   syncSettingsUi();
 }
 function cyclePerfTier() {
   state.perfTier = (state.perfTier + 1) % PERF_TIERS.length;
+  state.perfSuggested = -1;
   applyPerfTier();
-  toast(`Performance: ${PERF_TIERS[state.perfTier].name} · ${Math.round(state.fps)} FPS (O to change)`);
+  toast(`Performance: ${PERF_TIERS[state.perfTier].name} · ${fpsLabel()} (O to change)`);
   sound.uiClick();
+}
+// Round4 anti-error FPS: median of recent frames, warm-up + tab-switch
+// spikes excluded, software rendering labelled instead of misleading.
+const frameSamples = [];
+let perfWarmup = 0;
+let perfLowTime = 0;
+let perfSuggestShown = false;
+function sampleFrame(rawMs, dt) {
+  perfWarmup += dt;
+  if (perfWarmup < 1.2 || rawMs > 250 || rawMs <= 0) return; // spike-proof
+  frameSamples.push(rawMs);
+  if (frameSamples.length > 90) frameSamples.shift();
+  if (frameSamples.length >= 20) {
+    const sorted = [...frameSamples].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    state.frameMs = median;
+    state.frameP95 = sorted[Math.floor(sorted.length * 0.95)];
+    state.fpsMedian = 1000 / Math.max(median, 0.01);
+    state.fps = state.fpsMedian;
+    state.perfCalibrated = true;
+    // Auto tier suggestion: sustained low FPS -> suggest (never force,
+    // never lose settings). Software GL gets the same honest suggestion.
+    if (state.fpsMedian < 30 && state.perfTier < PERF_TIERS.length - 1) {
+      perfLowTime += dt;
+      if (perfLowTime > 2.5 && !perfSuggestShown) {
+        perfSuggestShown = true;
+        state.perfSuggested = state.perfTier + 1;
+        toast(`⚙ Running at ${Math.round(state.fpsMedian)} FPS — press O for ` +
+          `${PERF_TIERS[state.perfSuggested].name} tier (smoother, same save/settings)`, 5);
+      }
+    } else perfLowTime = 0;
+  }
+}
+function fpsLabel() {
+  if (!state.perfCalibrated) return '… FPS calibrating';
+  const base = `${Math.round(state.fpsMedian)} FPS`;
+  return renderer.isSoftware ? `${base} (software GL)` : base;
+}
+function workloadVerdict() {
+  const st = renderer.stats();
+  const mpix = (st.pixels / 1e6).toFixed(2);
+  const light = st.triangles < 400000 && st.drawCalls < 220;
+  return `${st.drawCalls} draw calls · ${(st.triangles / 1000).toFixed(0)}k tris/frame · ` +
+    `${mpix} Mpx canvas — ${light ? 'light workload: an ordinary laptop GPU should hold 60 FPS at Balanced' : 'heavier scene: Performance tier trades pixels/particles for frames'}` +
+    (renderer.isSoftware ? ' · this browser is software-rendering (headless/no GPU), so FPS here understates real hardware' : '');
 }
 el.muteBtn.addEventListener('click', () => {
   sound.unlock();
@@ -1286,13 +1351,22 @@ function updatePickupsAndQuests(dt) {
         }
       } else if (d < 2.7 && i === attuned) {
         state.moonTaken.add(i);
-        state.resonance = Math.min(state.resonance + 1, 8);
-        state.resonanceTimer = MOON_PHASES[state.moonPhase].window;
+        // Round4 linkage: collecting inside a toy boost window doubles
+        // the resonance step and stretches the next chain window.
+        const boosted = state.boostWindow > 0 || roverState.turboTimer > 0
+          || player.padAir;
+        if (boosted) state.boostedCollects++;
+        state.resonance = Math.min(state.resonance + (boosted ? 2 : 1), 8);
+        state.resonanceTimer = MOON_PHASES[state.moonPhase].window
+          * (boosted ? 1.25 : 1);
         sound.resonance(state.resonance);
-        spawnParticles(s.x, sy, s.z, 58, hex(0x9fe8e0),
-          { speed: 3.4, up: 3.6, life: 1.25, size: 0.65 });
-        awardCombo(150 + state.resonance * 40,
-          state.resonance > 1 ? `RESONANCE ×${state.resonance}` : 'MOONSHARD');
+        spawnParticles(s.x, sy, s.z, boosted ? 96 : 58, hex(0x9fe8e0),
+          { speed: boosted ? 4.6 : 3.4, up: 3.6, life: 1.25, size: 0.65 });
+        if (boosted) spawnParticles(s.x, sy, s.z, 40, PALETTE.gold,
+          { speed: 3, up: 4.4, life: 1.1, size: 0.6 });
+        awardCombo((150 + state.resonance * 40) * (boosted ? 2 : 1),
+          boosted ? `⚡ BOOSTED RESONANCE ×${state.resonance}`
+            : state.resonance > 1 ? `RESONANCE ×${state.resonance}` : 'MOONSHARD');
         const n = state.moonTaken.size;
         const next = attunedMoonIndex();
         if (n === 4) { sound.auroraHum(); toast('☾ Four moonshards sing together — aurora ribbons wake over the valley!', 6); }
@@ -1304,7 +1378,7 @@ function updatePickupsAndQuests(dt) {
         } else if (next >= 0) {
           const ns = MOONSHARDS[next];
           const nd = Math.round(dist2d(focus[0], focus[2], ns.x, ns.z));
-          toast(`♪ #${moonOrderPos(i)} gathered! Next: #${moonOrderPos(next)} ` +
+          toast(`♪ #${moonOrderPos(i)} gathered${boosted ? ' at boost speed — resonance doubled!' : ''} Next: #${moonOrderPos(next)} ` +
             `${MOON_NAMES[next]} — ${nd} m ${dirArrow(ns.x, ns.z)} · resonance ×${state.resonance}`, 4.6);
         }
       }
@@ -1649,6 +1723,30 @@ function updateRound2(dt, env) {
     state.resonanceTimer -= dt;
     if (state.resonanceTimer <= 0) state.resonance = 0;
   }
+  state.boostWindow = Math.max(0, state.boostWindow - dt);
+  // Round4: bounce apex resonance — reaching height on a pad launch at
+  // night rings the attuned shard and extends the chain.
+  if (player.padAir && state.apexArmed && !player.grounded) {
+    const height = player.pos[1] - groundHeight(player.pos[0], player.pos[2]);
+    if (height > 2.6) { // pad arc only (apex ~6.9 m, power 17, g 21); jumps alone (~1.8 m) never reach it
+      state.apexArmed = false;
+      const envN = environmentAt(state.timeOfDay).night;
+      if (envN > 0.45 && state.resonance > 0) {
+        state.apexResonances++;
+        state.resonanceTimer += 8;
+        const att = attunedMoonIndex();
+        if (att >= 0) {
+          const as = MOONSHARDS[att];
+          spawnParticles(as.x, groundHeight(as.x, as.z) + as.lift, as.z, 46,
+            hex(0xffe98a), { speed: 2.4, up: 3.2, life: 1.2, size: 0.6 });
+        }
+        awardCombo(90, 'APEX RESONANCE');
+        toast('🍄♪ Apex resonance! The song stretches +8 s — glide to the glowing shard!', 4);
+        sound.resonance(state.resonance);
+        wakeHud();
+      }
+    }
+  }
 
   // Villagers stroll their routes; pause and face you when close.
   const focus = focusPos();
@@ -1894,6 +1992,9 @@ function launchFromPad(pad) {
     { speed: 5, up: 0.8, life: 0.6, gravity: -1, size: 0.55 });
   sound.padBounce(pad.power >= 19);
   camera.shake = Math.max(camera.shake, 0.3);
+  // Round4 linkage: a bounce opens the boost window and arms apex resonance.
+  state.boostWindow = Math.max(state.boostWindow, 5);
+  state.apexArmed = true;
   if (roverState.active) {
     roverState.velY = pad.power * 0.82;
     roverState.grounded = false;
@@ -1945,6 +2046,8 @@ function updateToys(dt) {
       strip.cool = 1.4;
       strip.flash = 1;
       state.boostHits++;
+      state.boostWindow = Math.max(state.boostWindow, 4);
+      if (state.resonance > 0) state.resonanceTimer += 4;
       sound.boostStrip();
       camera.shake = Math.max(camera.shake, 0.32);
       spawnParticles(strip.x, gy + 0.8, strip.z, 30, hex(0x57c8e8),
@@ -1977,6 +2080,12 @@ function updateToys(dt) {
       ring.cool = 2.5;
       ring.flash = 1;
       state.ringHits++;
+      state.boostWindow = Math.max(state.boostWindow, 5);
+      // Round4 linkage: threading a ring stretches a live resonance chain.
+      if (state.resonance > 0) {
+        state.ringExtensions++;
+        state.resonanceTimer += 12;
+      }
       sound.boostRing();
       player.gliding = true;
       player.glideSpeed = clamp(player.glideSpeed + 9, 14, 30);
@@ -1985,7 +2094,9 @@ function updateToys(dt) {
       spawnParticles(ring.x, ry, ring.z, 40, PALETTE.gold,
         { speed: 4.4, up: 1.2, life: 0.9, gravity: -1, size: 0.6 });
       awardCombo(85, 'BOOST RING');
-      toast(`◎ ${ring.name} threaded — glider surges!`, 3);
+      toast(state.resonance > 0
+        ? `◎ ${ring.name} threaded — chain +12 s! Collect boosted for double resonance!`
+        : `◎ ${ring.name} threaded — glider surges!`, 3.4);
       wakeHud();
     }
   }
@@ -2443,21 +2554,30 @@ function updateHud(dt, env) {
     const window = MOON_PHASES[state.moonPhase].window;
     el.songChainFill.style.width =
       `${Math.round(clamp(state.resonanceTimer / window, 0, 1) * 100)}%`;
-    el.songHint.textContent = state.resonance > 0
-      ? 'Chain alive — reach the glowing shard before the bar empties!'
-      : 'Only the glowing shard collects · touching others is safe';
+    el.songHint.textContent = state.boostWindow > 0
+      ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s — collect now, resonance doubles!`
+      : state.resonance > 0
+        ? 'Chain alive — reach the glowing shard before the bar empties! Toys extend it: ring +12 s, apex +8 s'
+        : 'Only the glowing shard collects · touching others is safe · boost into it to double resonance';
   }
   el.fpsPill.textContent =
-    `${Math.round(state.fps)} FPS · ${PERF_TIERS[state.perfTier].name}`;
+    `${fpsLabel()} · ${PERF_TIERS[state.perfTier].name}`;
 
-  drawMap(el.minimap, minimapBase, false);
+  if ((state.frameCount = (state.frameCount || 0) + 1)
+      % PERF_TIERS[state.perfTier].mapEvery === 0 || state.mapOpen) {
+    drawMap(el.minimap, minimapBase, false);
+  }
   if (state.mapOpen) drawMap(el.bigmap, bigmapBase, true);
 
   if (state.perfOpen) {
+    const st = renderer.stats();
     el.perf.innerHTML =
-      `FPS ${state.fps.toFixed(0)} · frame ${state.frameMs.toFixed(1)} ms<br>` +
-      `tier ${PERF_TIERS[state.perfTier].name} (O) · volume ${Math.round(sound.volume * 100)}%${sound.enabled ? '' : ' muted'}<br>` +
-      `particles ${particles.length} · static verts ${staticMesh.count}`;
+      `${fpsLabel()} · frame median ${state.frameMs.toFixed(1)} ms · p95 ${state.frameP95.toFixed(1)} ms<br>` +
+      `tier ${PERF_TIERS[state.perfTier].name} (O, saved) · volume ${Math.round(sound.volume * 100)}%${sound.enabled ? '' : ' muted'}<br>` +
+      `${st.drawCalls} draw calls · ${(st.triangles / 1000).toFixed(0)}k tris · ${(st.pixels / 1e6).toFixed(2)} Mpx · particles ${particles.length}<br>` +
+      `${renderer.gpuName.slice(0, 72)}<br>${workloadVerdict()}` +
+      (state.perfSuggested >= 0
+        ? `<br>⚙ Suggested: ${PERF_TIERS[state.perfSuggested].name} tier (press O)` : '');
   }
   if (state.debugOpen) {
     el.debug.textContent =
@@ -2477,7 +2597,7 @@ function ambientWorld(dt, env) {
   }
   // Thermal motes rise inside each column so the lift is readable.
   for (const th of THERMALS) {
-    if (rng() < dt * 7) {
+    if (rng() < dt * 7 * PERF_TIERS[state.perfTier].ambient) {
       const a = rng() * TAU;
       const r = rng() * th.radius * 0.8;
       spawnParticles(
@@ -2501,7 +2621,7 @@ function ambientWorld(dt, env) {
         1, hex(0xffe98a), { speed: 0.35, up: 0.3, life: 2.2, gravity: 0.05, size: 0.45 });
     }
   }
-  if (env.night > 0.45 && rng() < dt * 14) {
+  if (env.night > 0.45 && rng() < dt * 14 * PERF_TIERS[state.perfTier].ambient) {
     const nearVillage = rng() < 0.55;
     const cx = nearVillage ? VILLAGE.x : 66;
     const cz = nearVillage ? VILLAGE.z : 60;
@@ -2533,8 +2653,7 @@ function frame(stamp) {
   const rawDt = (stamp - lastStamp) / 1000;
   lastStamp = stamp;
   const dt = clamp(rawDt, 0, 0.05); // delta-time truncation
-  state.frameMs = damp(state.frameMs, rawDt * 1000, 4, Math.max(dt, 0.001));
-  state.fps = 1000 / Math.max(state.frameMs, 0.01);
+  sampleFrame(rawDt * 1000, Math.min(Math.max(rawDt, 0.001), 0.25)); // real elapsed, not clamped game dt
 
   const frozen = state.paused || state.helpOpen || state.mapOpen;
   if (!frozen) {
@@ -2616,10 +2735,25 @@ window.__dawnwind = {
       ringList: BOOST_RINGS.map((p) => [p.x, groundHeight(p.x, p.z) + p.lift, p.z]) };
   },
   settingsState() {
+    const st = renderer.stats();
     return { volume: sound.volume, enabled: sound.enabled,
       muteLabel: el.muteBtn.textContent, slider: Number(el.volSlider.value),
-      perfTier: PERF_TIERS[state.perfTier].name, fps: Math.round(state.fps),
-      fpsLabel: el.fpsPill.textContent, dprCap: renderer.pixelRatioCap };
+      perfTier: PERF_TIERS[state.perfTier].name, fps: Math.round(state.fpsMedian),
+      fpsLabel: el.fpsPill.textContent, dprCap: renderer.pixelRatioCap,
+      calibrated: state.perfCalibrated, frameMs: +state.frameMs.toFixed(1),
+      frameP95: +state.frameP95.toFixed(1), softwareGL: renderer.isSoftware,
+      gpu: renderer.gpuName, drawCalls: st.drawCalls, triangles: st.triangles,
+      pixels: st.pixels, suggested: state.perfSuggested >= 0
+        ? PERF_TIERS[state.perfSuggested].name : null,
+      savedTier: (() => { try { return localStorage.getItem('dawnwind-perf'); } catch (e) { return null; } })(),
+      perfLowTime: +perfLowTime.toFixed(2), frameSamples: frameSamples.length, suggestShown: perfSuggestShown };
+  },
+  linkState() {
+    return { boostWindow: +state.boostWindow.toFixed(2),
+      boostedCollects: state.boostedCollects,
+      ringExtensions: state.ringExtensions,
+      apexResonances: state.apexResonances,
+      resonance: state.resonance, timer: +state.resonanceTimer.toFixed(1) };
   },
   setVolume(v) { sound.unlock(); sound.setVolume(v); syncSettingsUi(); return sound.volume; },
   toggleMute() { sound.unlock(); const on = sound.toggle(); syncSettingsUi(); return on; },
