@@ -21,42 +21,15 @@ import {
 // ------------------------------------------------------------------- palette
 
 export const PALETTE = {
-  grassLow: hex(0x59884a),
-  grassHigh: hex(0x6da050),
-  grassWarm: hex(0x93aa58),
-  grassDry: hex(0xc7c65e),
-  meadowHigh: hex(0x50834b),
-  forestFloor: hex(0x447e45),
-  sand: hex(0xeed79f),
-  sandWet: hex(0xcfa972),
-  rock: hex(0x8e91a4),
-  rockWarm: hex(0xa29c98),
-  rockDark: hex(0x575c6e),
-  snow: hex(0xf6f9fd),
-  snowShade: hex(0xdde8f5),
-  dirt: hex(0xb88b54),
-  dirtCenter: hex(0xcda46e),
-  plaza: hex(0xe1cda2),
-  obsidian: hex(0x2c2c38),
-  trunk: hex(0x7a5230),
-  pine: hex(0x2d7b4d),
-  pineLight: hex(0x3fa05e),
-  leaf: hex(0x58a84e),
-  autumn: hex(0xe48a38),
-  cream: hex(0xf5e8cc),
-  plaster: hex(0xefd9b6),
-  plasterWarm: hex(0xf2d2b0),
-  roofRed: hex(0xc85538),
-  roofTeal: hex(0x36888c),
-  roofSlate: hex(0x52658a),
-  roofOchre: hex(0xd98430),
-  roofSage: hex(0x52825e),
-  wood: hex(0x9a6b42),
-  woodDark: hex(0x6b462a),
-  stone: hex(0xa8aabb),
-  crystal: hex(0x7fe3e0),
-  gold: hex(0xffc93c),
-  lantern: hex(0xffdc8e),
+  grassLow: hex(0x527f46), grassHigh: hex(0x63964c), grassWarm: hex(0x8aa254), grassDry: hex(0xbdb45c),
+  meadowHigh: hex(0x50834b), forestFloor: hex(0x447e45), sand: hex(0xeed79f), sandWet: hex(0xcfa972),
+  rock: hex(0x8e91a4), rockWarm: hex(0xa29c98), rockDark: hex(0x575c6e), snow: hex(0xf6f9fd),
+  snowShade: hex(0xdde8f5), dirt: hex(0xb88b54), dirtCenter: hex(0xcda46e), plaza: hex(0xe1cda2),
+  obsidian: hex(0x2c2c38), trunk: hex(0x7a5230), pine: hex(0x256b45), pineLight: hex(0x46a860),
+  leaf: hex(0x4f9e4a), autumn: hex(0xe48a38), cream: hex(0xf5e8cc), plaster: hex(0xefd9b6),
+  plasterWarm: hex(0xf2d2b0), roofRed: hex(0xb84a30), roofTeal: hex(0x2f7f8c), roofSlate: hex(0x4a5f8c),
+  roofOchre: hex(0xcf7a2e), roofSage: hex(0x4a7a58), wood: hex(0x9a6b42), woodDark: hex(0x6b462a),
+  stone: hex(0xa8aabb), crystal: hex(0x7fe3e0), gold: hex(0xffc93c), lantern: hex(0xffdc8e),
   white: hex(0xffffff),
 };
 
@@ -68,54 +41,12 @@ export const VILLAGE = { x: 0, z: 38 };
 export const SPAWN = { x: 0, z: 56, yaw: 0.05 }; // plaza edge: hero feet clear, village + landmarks ahead
 
 export const LANDMARKS = [
-  {
-    name: 'Elder Rowan',
-    place: 'Dawnwind Village',
-    x: 2,
-    z: 34,
-    quest: 'Speak with Elder Rowan beneath the great oak.',
-    done: 'Rowan smiles. "The valley wind has chosen you, traveller."',
-  },
-  {
-    name: 'Mirror Crystal',
-    place: 'Mirror Lake',
-    x: LAKE.x,
-    z: LAKE.z,
-    quest: 'Touch the Mirror Crystal on the lake isle.',
-    done: 'The crystal hums and shows the whole valley at dawn.',
-  },
-  {
-    name: 'Starspire Tower',
-    place: 'Starspire Hill',
-    x: 78,
-    z: -56,
-    quest: 'Climb to the Starspire Tower beacon.',
-    done: 'The beacon flares gold. Ships in the bay will see it tonight.',
-  },
-  {
-    name: 'Mistwood Runes',
-    place: 'Mistwood',
-    x: 66,
-    z: 60,
-    quest: 'Wake the standing stones of the Mistwood Runes.',
-    done: 'Old runes glow teal and the mist lifts from the clearing.',
-  },
-  {
-    name: 'Obsidian Crest',
-    place: 'Obsidian Crest',
-    x: 30,
-    z: -116,
-    quest: 'Stand upon the Obsidian Crest above the bay.',
-    done: 'Black glass sings in the wind. One last walk home.',
-  },
-  {
-    name: 'Elder Rowan',
-    place: 'Dawnwind Village',
-    x: 2,
-    z: 34,
-    quest: 'Return to Elder Rowan and tell the tale.',
-    done: 'The village cheers. Dawnwind Valley is yours to roam, champion!',
-  },
+  { name: 'Elder Rowan', place: 'Dawnwind Village', x: 2, z: 34, quest: 'Speak with Elder Rowan beneath the great oak.', done: 'Rowan smiles. "The valley wind has chosen you, traveller."' },
+  { name: 'Mirror Crystal', place: 'Mirror Lake', x: LAKE.x, z: LAKE.z, quest: 'Touch the Mirror Crystal on the lake isle.', done: 'The crystal hums and shows the whole valley at dawn.' },
+  { name: 'Starspire Tower', place: 'Starspire Hill', x: 78, z: -56, quest: 'Climb to the Starspire Tower beacon.', done: 'The beacon flares gold. Ships in the bay will see it tonight.' },
+  { name: 'Mistwood Runes', place: 'Mistwood', x: 66, z: 60, quest: 'Wake the standing stones of the Mistwood Runes.', done: 'Old runes glow teal and the mist lifts from the clearing.' },
+  { name: 'Obsidian Crest', place: 'Obsidian Crest', x: 30, z: -116, quest: 'Stand upon the Obsidian Crest above the bay.', done: 'Black glass sings in the wind. One last walk home.' },
+  { name: 'Elder Rowan', place: 'Dawnwind Village', x: 2, z: 34, quest: 'Return to Elder Rowan and tell the tale.', done: 'The village cheers. Dawnwind Valley is yours to roam, champion!' },
 ];
 
 export const THERMALS = [
@@ -430,7 +361,7 @@ function house(rng, wallColor, roofColor) {
   // glowing windows, both long faces
   for (const side of [1, -1]) {
     for (const off of [-w / 4 - 0.4, w / 4 + 0.4]) {
-      h.box(off, 1.75, side * (d / 2 + 0.05), 0.85, 0.95, 0.1, PALETTE.lantern, 0.85);
+      h.box(off, 1.75, side * (d / 2 + 0.05), 0.85, 0.95, 0.1, PALETTE.lantern, 1.05);
       h.box(off, 1.75, side * (d / 2 + 0.02), 1.0, 1.1, 0.06, PALETTE.woodDark);
     }
   }
@@ -443,7 +374,7 @@ function house(rng, wallColor, roofColor) {
 function lanternPost() {
   const t = new MeshBuilder();
   t.cylinder(0, 0, 0, 0.09, 0.07, 2.7, 5, PALETTE.woodDark);
-  t.box(0, 2.85, 0, 0.42, 0.5, 0.42, PALETTE.lantern, 1.1);
+  t.box(0, 2.85, 0, 0.42, 0.5, 0.42, PALETTE.lantern, 1.35);
   t.cone(0, 3.1, 0, 0.42, 0.35, 4, PALETTE.roofTeal);
   return t;
 }
@@ -480,7 +411,7 @@ function greatOak() {
   // hanging lanterns
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    t.box(Math.cos(a) * 2.9, 4.6, Math.sin(a) * 2.9, 0.3, 0.36, 0.3, PALETTE.lantern, 1.2);
+    t.box(Math.cos(a) * 2.9, 4.6, Math.sin(a) * 2.9, 0.3, 0.36, 0.3, PALETTE.lantern, 1.45);
   }
   return t;
 }
@@ -642,10 +573,10 @@ export function buildStaticWorld() {
   // Sea and lake surfaces (drawn in the same mesh; slight glow keeps the
   // water luminous at dusk).
   const sea = new MeshBuilder();
-  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x1f7fb8), 0.16);
+  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x1c74ad), 0.22);
   b.add(sea, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const lake = new MeshBuilder();
-  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x35a8cc), 0.16);
+  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x2b9ec4), 0.22);
   b.add(lake, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
   // --- village ---
@@ -859,7 +790,7 @@ export function buildStaticWorld() {
     if (h < 2.6 || h > 30 || distToPaths(x, z) < 1.8) continue;
     const f = new MeshBuilder();
     f.octahedron(0, 0.32, 0, 0.17, 0.8,
-      flowerColors[Math.floor(rng() * flowerColors.length)], 0.35);
+      flowerColors[Math.floor(rng() * flowerColors.length)], 0.5);
     b.place(f, [x, h, z], rng() * Math.PI);
     flowers++;
   }
@@ -881,20 +812,20 @@ export function buildStaticWorld() {
 
 export function playerParts() {
   const skin = hex(0xf2c49b);
-  const tunic = hex(0xe0643a); // warm hero contrast
-  const trousers = hex(0x2e5a6a);
-  const scarf = hex(0xe04a3a);
+  const tunic = hex(0xe86a35); // warm hero contrast
+  const trousers = hex(0x274b63);
+  const scarf = hex(0xf2b63c);
 
   const torso = new MeshBuilder();
   torso.box(0, 0.32, 0, 0.62, 0.72, 0.38, tunic);
   torso.box(0, -0.02, 0, 0.66, 0.16, 0.42, PALETTE.woodDark);
   torso.box(0, 0.66, 0.1, 0.5, 0.18, 0.3, scarf);
-  torso.box(0, 0.34, -0.27, 0.5, 0.62, 0.16, hex(0x8a5a33)); // backpack
+  torso.box(0, 0.34, -0.27, 0.5, 0.62, 0.16, hex(0xa06a3a)); // backpack
 
   const head = new MeshBuilder();
   head.sphere(0, 0.26, 0, 0.31, 5, 8, skin);
   head.sphere(0, 0.4, -0.05, 0.33, 4, 8, hex(0x5a3a22), 0, 0.78); // hair cap
-  head.cone(0, 0.52, 0, 0.42, 0.5, 8, hex(0xf2b63c)); // gold cap
+  head.cone(0, 0.52, 0, 0.42, 0.5, 8, hex(0xf2b63c), 0.25); // gold cap
   head.box(0, 0.24, 0.3, 0.1, 0.12, 0.08, skin); // nose
 
   const arm = (side) => {
@@ -973,8 +904,8 @@ export function cloudMesh(rng) {
   const t = new MeshBuilder();
   const puffs = 4 + Math.floor(rng() * 3);
   for (let i = 0; i < puffs; i++) {
-    t.sphere((i - puffs / 2) * 2.6 + rng() * 1.4, rng() * 0.9, (rng() - 0.5) * 3,
-      2.2 + rng() * 1.8, 5, 8, hex(0xf4f8ff), 0.18, 0.48);
+    t.sphere((i - puffs / 2) * 3.1 + rng() * 1.4, rng() * 0.55, (rng() - 0.5) * 3,
+      2.2 + rng() * 1.8, 5, 8, hex(0xffffff), 0.42, 0.34);
   }
   return t;
 }
