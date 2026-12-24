@@ -264,6 +264,10 @@ export class SoundKit {
     this.noiseBurst(0.35, 0.1, 3200);
   }
   landRing() { this.noiseBurst(0.16, 0.12, 700); this.tone(262, 0.25, 'triangle', 0.1, 392); }
+  // ---- round8: mastery loop ----
+  routeBonus() { [1046.5, 1318.5, 1760].forEach((f, i) => this.tone(f, 0.45, 'triangle', 0.12, null, i * 0.06)); this.noiseBurst(0.3, 0.08, 3600); }
+  requestDone() { [659.25, 880, 1108.7, 1318.5].forEach((f, i) => this.tone(f, 0.6, 'sine', 0.11, null, i * 0.09)); }
+  gust() { this.noiseBurst(1.1, 0.14, 1100); this.tone(196, 0.9, 'sine', 0.06, 392); }
 
   updateAmbient(dt, isDay, opts = {}) {
     if (!this.ctx || !this.enabled) return;

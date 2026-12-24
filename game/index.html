@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text y=%2213%22 font-size=%2213%22>★</text></svg>">
 <title>Dawnwind Valley — bounce, glide, drift, wake the moonshard song</title>
-<meta name="description" content="A hand-written WebGL open world: bounce mushrooms, glide rings, a drift rover, and a night song of 8 moonshards that toys can double and stretch. Zero network, runs offline.">
+<meta name="description" content="A hand-written WebGL open world: bounce mushrooms, glide rings, a drift rover, villager requests, wind gusts, and a night song of 8 moonshards with a planned toy route that doubles and stretches resonance. Zero network, runs offline.">
 <style>
   :root {
     --ink: #17303c;
@@ -222,6 +222,16 @@
   @keyframes songPulse { 0%{transform:translateX(-50%) scale(1.14); box-shadow:0 0 0 6px rgba(127,227,224,.55),0 0 34px rgba(127,227,224,.9);} 100%{transform:translateX(-50%) scale(1);} }
   #pitchLine { font-size:11.5px; white-space:nowrap; font-weight:800; color:var(--accent); margin-top:2px; }
   body.night #pitchLine { color:#f2b63c; }
+  /* round8: villager request pill + style rank */
+  #requestPill {
+    position: absolute; left: 12px; bottom: 186px; max-width: 302px;
+    font-size: 13px; font-weight: 800; line-height: 1.35; color: var(--accent);
+  }
+  body.night #requestPill { color: #f2b63c; }
+  body.hud-idle #requestPill { opacity: 0.35; }
+  #requestPill { transition: opacity 0.9s ease; }
+  #styleRank { color: var(--accent); font-size: 16px; }
+  body.night #styleRank { color: #f2b63c; }
   #vignette {
     position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%);
@@ -236,7 +246,7 @@
 <div id="hud">
   <div id="titleCard" class="card">
     <h1>DAWN<span class="wind">WIND</span> VALLEY</h1>
-    <div id="pitchLine">🍄 bounce · glide · drift · ♪ moonshard song</div>
+    <div id="pitchLine">🍄 bounce · glide · drift · ♪ song route · ★ style</div>
     <div id="placeName">Dawnwind Village</div>
     <div id="clockLine">Morning · Day 1</div>
   </div>
@@ -250,6 +260,7 @@
     <div class="statRow"><span class="icon">★</span><span id="shardCount">0 / 12</span> star shards</div>
     <div class="statRow"><span class="icon">⚑</span><span id="landmarkCount">0 / 5</span> landmarks</div>
     <div class="statRow"><span class="icon">◆</span><span id="scoreVal">0</span> pts</div>
+    <div class="statRow"><span class="icon">★</span>Style <span id="styleRank">D</span></div>
     <div class="statRow" id="moonRow" style="display:none"><span class="icon">☾</span><span id="moonCount">0 / 8</span> moonshards</div>
     <div><span id="modePill">On Foot</span></div>
   </div>
@@ -298,6 +309,7 @@
   </div>
 
   <div id="runPill" class="card" style="display:none"></div>
+  <div id="requestPill" class="card" style="display:none"></div>
   <div id="perfCard" class="card"></div>
   <div id="diagCard" class="card"></div>
 
@@ -356,6 +368,16 @@
       rotating modifier (odd runs Swift Song: resonance window ×0.8, +50%
       moonshard score; even runs Golden Toys: window ×1.15). The reset is
       total; settings, volume, performance tier and bests survive it.</p>
+      <p><b>Mastery loop:</b> villagers each have a <b>request</b> (talk to
+      them — Mira wants a boosted moonshard collect, Tom a threaded ring,
+      Wren a bounce, Bram a turned Moondial; +250 each). While a resonance
+      chain is alive the <b>song card plans your route</b>: it names the toy
+      with the smallest detour to the attuned shard — use that toy for a
+      <b>+6 s Route Bonus</b> (once per moonshard, gold marker + map ring).
+      Spin the <b>windmill</b> to loose a <b>gust</b> toward your objective
+      and glide with it for free speed; the clock line shows the wind.
+      Combo, resonance, route bonuses and requests feed your <b>Style
+      rank</b> (D→S, top-right) — tier-ups pay out once per run.</p>
       <p>Drifting charges a mini-turbo: release Space after a long slide for a
       blue-flame boost. Thermals (pale rings) lift your glider. Combos multiply
       every trick, gate and shard you chain within a few seconds.</p>

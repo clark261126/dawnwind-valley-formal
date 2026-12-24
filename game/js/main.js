@@ -176,6 +176,11 @@ const state = {
   onboard: { step: 0, t: 0, done: false, moved: 0 },
   // round6: Encore / Daily Song replayability (lightweight, clean reset)
   encore: 0, encoreTotal: 0, runStart: 0, runBest: 0, dailySong: '', songSeed: 0,
+  // round8: mastery loop — villager requests, resonance route, wind, style
+  wind: { dir: 0.8, strength: 0.35, gust: 0 },
+  request: null, requestsDone: 0,
+  routeToy: null, routeBonuses: 0, routeClaimedFor: -1,
+  styleTier: 0, stylePeak: 0, dialTurns: 0,
 };
 
 const player = {
@@ -429,6 +434,8 @@ const el = {
   questLabel: $('questLabel'),
   diag: $('diagCard'),
   runPill: $('runPill'),
+  styleRank: $('styleRank'),
+  requestPill: $('requestPill'),
   minimap: $('minimap'),
   bigmap: $('bigmap'),
 };
@@ -584,6 +591,23 @@ function drawMap(canvasEl, base, labelled) {
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.arc(px, py, labelled ? 4.4 : 3.2, 0, TAU); ctx.stroke();
   });
+  // round8: suggested route toy gets a white ring; request villager a pink dot
+  if (state.routeToy) {
+    const [px, py] = toPx(state.routeToy.x, state.routeToy.z);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(px, py, (labelled ? 10 : 7) + Math.sin(state.time * 4) * 1.4, 0, TAU);
+    ctx.stroke();
+  }
+  if (state.request) {
+    const v = VILLAGERS.find((x) => x.name === state.request.villager);
+    if (v) {
+      const [px, py] = toPx(v.pos[0], v.pos[2]);
+      ctx.fillStyle = '#f26d9d';
+      ctx.beginPath(); ctx.arc(px, py, labelled ? 4.6 : 3.4, 0, TAU); ctx.fill();
+    }
+  }
   // gates during a race
   if (race.active) {
     GATES.forEach((g, i) => {
@@ -1069,6 +1093,8 @@ function maybeShowEnding() {
     (runTime > 0 ? `<br>Run time ${formatTime(runTime)}${runNote}` +
       (state.runBest ? ` · best ${formatTime(state.runBest)}` : '') : '') +
     (race.best ? `<br>Grand Prix best ${formatTime(race.best)}` : '') +
+    `<br>Style ${styleRank()} · ★ ${state.requestsDone}/4 villager requests · ` +
+    `◎ ${state.routeBonuses} route bonuses` +
     `<br>Press N for an Encore run — new song order, run timer, rotating modifier.`;
   $('endingOverlay').classList.add('show');
 }
@@ -1115,6 +1141,16 @@ function startEncore() {
   state.ringHits = 0;
   state.combo = 0;
   state.comboTimer = 0;
+  state.wind = { dir: 0.8, strength: 0.35, gust: 0 };
+  state.request = null;
+  state.requestsDone = 0;
+  state.routeToy = null;
+  state.routeBonuses = 0;
+  state.routeClaimedFor = -1;
+  state.styleTier = 0;
+  state.stylePeak = 0;
+  state.dialTurns = 0;
+  for (const v of VILLAGERS) v.requestDone = false;
   state.comboLabel = '';
   state.score = 0;
   state.endingShown = false;
@@ -1252,8 +1288,14 @@ function updatePlayer(dt) {
     }
     // W dives for speed, S flares to climb on stored speed.
     const dive = axes.z;
-    player.glideSpeed = clamp(player.glideSpeed + dive * 9 * dt - (player.glideSpeed - 12.5) * 0.35 * dt, 8, 30);
-    let sink = -2.1 - Math.max(0, dive) * 3.4;
+    // Round8 wind: a tailwind carries the glider, a headwind checks it.
+    // Gusts (spin the windmill) blow toward your current objective.
+    const windAlign = Math.sin(player.heading) * Math.sin(state.wind.dir)
+      + Math.cos(player.heading) * Math.cos(state.wind.dir);
+    player.glideSpeed = clamp(player.glideSpeed + dive * 9 * dt
+      - (player.glideSpeed - 12.5) * 0.35 * dt
+      + windAlign * state.wind.strength * 3.4 * dt, 8, 32);
+    let sink = -2.1 - Math.max(0, dive) * 3.4 + windAlign * state.wind.strength * 0.7;
     if (dive < 0 && player.glideSpeed > 16) sink += 3.4;
     // Thermals: pale rings mark rising air.
     for (const th of THERMALS) {
@@ -1874,6 +1916,7 @@ const DIALS = [
 ];
 let dialSpin = 0;
 function turnMoondial(dial) {
+  state.dialTurns++;
   const cur = state.timeOfDay;
   let next = DIAL_STOPS.find((s) => s.t > cur + 0.02) || DIAL_STOPS[0];
   const wrapped = next.t <= cur;
@@ -1933,10 +1976,35 @@ const VILLAGERS = [
     story: 'Bram: "I rang the lighthouse foghorn in the great fog of… eh, press E there yourself." +40' },
 ];
 let dialogue = null; // { villager, stage }
+// Round8 villager requests: each villager asks for one feat that ties
+// them into the song/toy systems. One active at a time (talking to
+// someone else switches it); completing pays +250 and a thank-you.
+const VILLAGER_REQUESTS = {
+  'Mira the Baker': { kind: 'boosted', counter: () => state.boostedCollects,
+    text: 'Collect a moonshard at boost speed — resonance doubles!',
+    thanks: 'Mira: "You smelled of moonlight and speed. Fresh rolls, on me!"' },
+  'Tom the Fisher': { kind: 'ring', counter: () => state.ringHits,
+    text: 'Thread a floating boost ring with your glider',
+    thanks: 'Tom: "Saw you thread that ring from the shore. Beautiful."' },
+  'Wren the Kite-Kid': { kind: 'pad', counter: () => state.padLaunches,
+    text: 'Bounce on a red bounce mushroom',
+    thanks: 'Wren: "BOING! Okay, you are officially cooler than my kite."' },
+  'Old Bram': { kind: 'dial', counter: () => state.dialTurns,
+    text: 'Turn a Moondial and flow time itself',
+    thanks: 'Bram: "Time itself, turned by hand. The valley notices."' },
+};
 function talkTo(v) {
   dialogue = { villager: v };
   sound.dialogue();
-  toast(`${v.name}: "${v.lines[v.talked % v.lines.length]}"`, 5);
+  let line = `${v.name}: "${v.lines[v.talked % v.lines.length]}"`;
+  const req = VILLAGER_REQUESTS[v.name];
+  if (req && !v.requestDone
+      && (!state.request || state.request.villager !== v.name)) {
+    state.request = { villager: v.name, kind: req.kind, text: req.text,
+      base: req.counter() };
+    line += ` ★ Request: ${req.text} (+250)`;
+  }
+  toast(line, 6);
   v.talked++;
   wakeHud();
 }
@@ -1993,10 +2061,20 @@ function pokeObject(id) {
   const focus = focusPos();
   if (id === 'windmill') {
     windmillBoost = 10; objectState.windmill++;
+    // Round8: spinning the sails looses a gust toward your objective —
+    // the attuned moonshard at night, else the quest landmark. Glide
+    // with it for free speed and a gentler sink.
+    const att = attunedMoonIndex();
+    const target = environmentAt(state.timeOfDay).night > 0.45 && att >= 0
+      ? MOONSHARDS[att] : (LANDMARKS[state.questIndex] || { x: 0, z: 0 });
+    state.wind.dir = Math.atan2(target.x - focus[0], target.z - focus[2]);
+    state.wind.gust = 10;
+    state.wind.strength = 1;
+    sound.gust();
     sound.windmillCreak();
     spawnParticles(-40, groundHeight(-40, 12) + 8.4, 12, 34, hex(0xbfeef2),
       { speed: 3.4, up: 2.2, life: 1.1, gravity: -0.6, size: 0.55 });
-    toast('The windmill sails spin up — a gust rolls down Windmill Hill!', 4);
+    toast('The windmill sails spin up — a gust blows toward your objective! Glide with it!', 4.5);
     if (objectState.windmill === 1) awardCombo(50, 'WINDMILL GUST');
   } else if (id === 'lighthouse') {
     beamSweep = !beamSweep; objectState.lighthouse++;
@@ -2037,8 +2115,109 @@ function wakeHud() {
   document.body.classList.remove('hud-idle');
 }
 
+// --- round8 mastery loop: route planning, requests, wind, style ---
+const STYLE_RANKS = ['D', 'C', 'B', 'A', 'S'];
+function stylePoints() {
+  return state.combo * 2 + state.resonance * 2 + state.boostedCollects
+    + state.routeBonuses * 2 + state.requestsDone * 2;
+}
+function styleRank() {
+  const pts = stylePoints();
+  const tier = pts >= 16 ? 4 : pts >= 12 ? 3 : pts >= 8 ? 2 : pts >= 4 ? 1 : 0;
+  return STYLE_RANKS[tier];
+}
+// The song route: while a resonance chain is alive, the valley plans
+// your line to the attuned shard through the toy with the smallest
+// detour. Use that toy and the chain stretches +6 s (Route Bonus,
+// once per moonshard) — toys become a planned route, not luck.
+function computeRoute(env) {
+  const att = attunedMoonIndex();
+  if (env.night <= 0.45 || state.resonance <= 0 || att < 0
+      || state.routeClaimedFor === att) { state.routeToy = null; return; }
+  const focus = focusPos();
+  const target = MOONSHARDS[att];
+  const direct = dist2d(focus[0], focus[2], target.x, target.z);
+  const candidates = [
+    ...JUMP_PADS.map((t) => ({ ...t, type: 'pad', icon: '🍄', lift: 0 })),
+    ...BOOST_STRIPS.map((t) => ({ ...t, type: 'strip', icon: '⚡', lift: 0 })),
+    ...BOOST_RINGS.map((t) => ({ ...t, type: 'ring', icon: '◎' })),
+  ];
+  let best = null;
+  let bestDetour = 55; // only suggest a toy that is genuinely on the way
+  for (const toy of candidates) {
+    const detour = dist2d(focus[0], focus[2], toy.x, toy.z)
+      + dist2d(toy.x, toy.z, target.x, target.z) - direct;
+    if (detour < bestDetour) { bestDetour = detour; best = toy; }
+  }
+  state.routeToy = best;
+}
+function routeBonusCheck(name) {
+  const route = state.routeToy;
+  if (!route || route.name !== name || state.resonance <= 0) return;
+  state.routeClaimedFor = attunedMoonIndex();
+  state.routeToy = null;
+  state.routeBonuses++;
+  state.resonanceTimer += 6;
+  sound.routeBonus();
+  awardCombo(150, 'ROUTE BONUS');
+  toast(`◎ Route bonus! ${name} was on the song route — chain +6 s. ` +
+    'Now collect boosted for double resonance!', 4.5);
+  wakeHud();
+}
+function updateMastery(dt, env) {
+  // Wind: a slow valley breeze that veers through the day; a windmill
+  // gust overrides it for 10 s, aimed at the current objective.
+  if (state.wind.gust > 0) {
+    state.wind.gust = Math.max(0, state.wind.gust - dt);
+    state.wind.strength = state.wind.gust > 0 ? 1 : 0.35;
+    const focus = focusPos();
+    if (rng() < dt * 22) {
+      spawnParticles(focus[0] + (rng() - 0.5) * 18, focus[1] + 1 + rng() * 4,
+        focus[2] + (rng() - 0.5) * 18, 1, hex(0xd8f4f6),
+        { speed: 0.3, up: 0.2, life: 0.9, gravity: 0, size: 0.5,
+          vx: Math.sin(state.wind.dir) * 15, vz: Math.cos(state.wind.dir) * 15 });
+    }
+  } else {
+    state.wind.dir = 0.8 + Math.sin(state.time * 0.045) * 0.9;
+    state.wind.strength = 0.35;
+  }
+  // Villager request completion (counter-based, any order, no fail state).
+  if (state.request) {
+    const req = VILLAGER_REQUESTS[state.request.villager];
+    if (req && req.counter() > state.request.base) {
+      const v = VILLAGERS.find((x) => x.name === state.request.villager);
+      if (v) {
+        v.requestDone = true;
+        spawnParticles(v.pos[0], groundHeight(v.pos[0], v.pos[2]) + 2.6, v.pos[2],
+          44, PALETTE.gold, { speed: 3, up: 3.4, life: 1.1, size: 0.6 });
+      }
+      state.requestsDone++;
+      state.request = null;
+      sound.requestDone();
+      awardCombo(250, 'REQUEST COMPLETE');
+      toast(`★ ${req.thanks} +250 · requests ${state.requestsDone}/4`, 6);
+      wakeHud();
+    }
+  }
+  computeRoute(env);
+  // Style rank: combo + resonance + mastery feats. Tier-ups pay once
+  // per run (peak-tracked, so a fading combo cannot farm them).
+  const pts = stylePoints();
+  const tier = pts >= 16 ? 4 : pts >= 12 ? 3 : pts >= 8 ? 2 : pts >= 4 ? 1 : 0;
+  state.styleTier = tier;
+  if (tier > state.stylePeak) {
+    state.stylePeak = tier;
+    const bonus = 100 * tier;
+    state.score += bonus;
+    sound.routeBonus();
+    toast(`★ Style rank ${STYLE_RANKS[tier]}! +${bonus} — keep the chain alive!`, 3.6);
+    wakeHud();
+  }
+}
+
 // --- round2 per-frame update ---
 function updateRound2(dt, env) {
+  updateMastery(dt, env);
   // Moondial time shift: smooth, visible flow of the sky.
   if (state.timeShift) {
     const sh = state.timeShift;
@@ -2172,6 +2351,23 @@ function drawRound2(env) {
     const bob = Math.abs(Math.sin(state.time * 5 + v.pos[0])) * 0.05;
     renderer.draw(v.mesh, composeMatrix([v.pos[0], v.pos[1] + bob, v.pos[2]], v.heading, 0, 0));
     drawShadow(v.pos[0], v.pos[2], 0.8, 0);
+  }
+  // Round8 markers: gold diamond over the suggested route toy and over
+  // the villager whose request is active (reused mesh, only when live).
+  if (state.routeToy) {
+    const t = state.routeToy;
+    const ty = groundHeight(t.x, t.z) + (t.lift || 0) + (t.type === 'ring' ? 5.2 : 4.6)
+      + Math.sin(state.time * 3) * 0.4;
+    renderer.draw(markerGl, composeMatrix([t.x, ty, t.z], state.time * 2.2, 0, 0, 0.85),
+      { alpha: 0.95, unlit: true });
+  }
+  if (state.request) {
+    const v = VILLAGERS.find((x) => x.name === state.request.villager);
+    if (v) {
+      renderer.draw(markerGl, composeMatrix(
+        [v.pos[0], groundHeight(v.pos[0], v.pos[2]) + 3.4 + Math.sin(state.time * 2.6) * 0.25, v.pos[2]],
+        state.time * 1.8, 0, 0, 0.55), { alpha: 0.95, unlit: true });
+    }
   }
   // Crates (tilt around base edge feel via pitch).
   for (const c of CRATES) {
@@ -2351,6 +2547,7 @@ function launchFromPad(pad) {
     awardCombo(60, 'BOUNCE!');
     toast(`🍄 ${pad.name}! Hold Space at the top to glide.`, 3.2);
   }
+  routeBonusCheck(pad.name);
   wakeHud();
 }
 
@@ -2401,6 +2598,7 @@ function updateToys(dt) {
         awardCombo(55, 'BOOST!');
         toast(`⚡ ${strip.name} — whoosh!`, 2.8);
       }
+      routeBonusCheck(strip.name);
       wakeHud();
     }
   }
@@ -2431,6 +2629,7 @@ function updateToys(dt) {
       toast(state.resonance > 0
         ? `◎ ${ring.name} threaded — chain +12 s! Collect boosted for double resonance!`
         : `◎ ${ring.name} threaded — glider surges!`, 3.4);
+      routeBonusCheck(ring.name);
       wakeHud();
     }
   }
@@ -2821,8 +3020,16 @@ function updateHud(dt, env) {
   el.place.textContent = placeNameAt(focus[0], focus[2]);
   const hours = Math.floor(state.timeOfDay * 24);
   const mins = Math.floor((state.timeOfDay * 24 - hours) * 60);
+  const windCard = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'][
+    Math.round(((state.wind.dir / TAU) % 1 + 1) % 1 * 8) % 8];
   el.clock.textContent = `${phaseName(state.timeOfDay)} · ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day} · ${MOON_PHASES[state.moonPhase].icon} ${MOON_PHASES[state.moonPhase].name}` +
-    (state.resonance > 0 ? ` · ♪ resonance ×${state.resonance}` : '');
+    ` · wind ${windCard}${state.wind.gust > 0 ? ' GUST!' : ''}`;
+  if (el.styleRank) el.styleRank.textContent = styleRank();
+  if (el.requestPill) {
+    el.requestPill.style.display = state.request ? 'block' : 'none';
+    if (state.request) el.requestPill.textContent =
+      `★ ${state.request.villager}: ${state.request.text} (+250)`;
+  }
   el.shards.textContent = `${state.shardsTaken.size} / 12`;
   document.body.classList.toggle('night', env.night > 0.5);
   el.moonRow.style.display = (env.night > 0.4 || state.moonTaken.size > 0) ? '' : 'none';
@@ -2905,11 +3112,16 @@ function updateHud(dt, env) {
     const window = MOON_PHASES[state.moonPhase].window;
     el.songChainFill.style.width =
       `${Math.round(clamp(state.resonanceTimer / window, 0, 1) * 100)}%`;
-    el.songHint.textContent = state.boostWindow > 0
-      ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s — collect now, resonance doubles!`
-      : state.resonance > 0
-        ? 'Chain alive — reach the glowing shard before the bar empties! Toys extend it: ring +12 s, apex +8 s'
-        : 'Only the glowing shard collects · touching others is safe · boost into it to double resonance';
+    const route = state.routeToy;
+    el.songHint.textContent = route
+      ? `${state.boostWindow > 0 ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s · ` : ''}` +
+        `Route: ${route.icon} ${route.name} ${Math.round(dist2d(focus[0], focus[2], route.x, route.z))} m ` +
+        `${dirArrow(route.x, route.z)} → #${moonOrderPos(attuned)} · use it for +6 s Route Bonus`
+      : state.boostWindow > 0
+        ? `⚡ Boosted ${state.boostWindow.toFixed(1)} s — collect now, resonance doubles!`
+        : state.resonance > 0
+          ? 'Chain alive — reach the glowing shard before the bar empties! Toys extend it: ring +12 s, apex +8 s'
+          : 'Only the glowing shard collects · touching others is safe · boost into it to double resonance';
   }
   if (el.runPill) {
     const showRun = state.encore > 0;
