@@ -112,27 +112,27 @@ const state = {
   questIndex: 0,
   shardsTaken: new Set(),
   moonTaken: new Set(),
-  nightTask: 0, // 0 not offered, 1 collecting, 2 done
+  nightTask: 0,
   endingShown: false,
   nightHintDay: 0,
   shardChain: 0,
   combo: 0,
   comboTimer: 0,
   toastTimer: 0,
-  moonPhase: 2, // round2: Half Moon to start
+  moonPhase: 2,
   resonance: 0,
   resonanceTimer: 0,
   timeShift: null,
   frameMs: 16,
-  perfTier: 1, // round3: 0 High, 1 Balanced, 2 Performance
+  perfTier: 1,
   padLaunches: 0,
   ringHits: 0,
-  boostWindow: 0, // seconds left where collecting doubles resonance
+  boostWindow: 0,
   boostedCollects: 0,
   apexArmed: false,
   fpsMedian: 0,
   perfCalibrated: false,
-  activation: null, // {t, level, boosted, x,y,z}
+  activation: null,
   onboard: { step: 0, t: 0, done: false, moved: 0 },
   encore: 0, encoreTotal: 0, runStart: 0, runBest: 0, dailySong: '', songSeed: 0,
   wind: { dir: 0.8, strength: 0.35, gust: 0 },
@@ -155,7 +155,7 @@ const player = {
   jumpBuffer: 0,
   airTime: 0,
   stepAcc: 0,
-  impulseX: 0, // round3: physics-toy horizontal impulse, decays in air/ground
+  impulseX: 0,
   impulseZ: 0,
   padAir: false,
 };
@@ -403,7 +403,7 @@ function showToast(message, seconds) {
 function toast(message, seconds = 3.6, priority = 1) {
   if (priority >= 2) { pendingToast = null; showToast(message, seconds); return; }
   if (state.toastTimer > 0.3 && el.toast.textContent !== message) {
-    if (priority === 0) return; // flavour: dropped, not queued
+    if (priority === 0) return;
     pendingToast = { message, seconds, expires: state.time + 9 };
     return;
   }
@@ -798,7 +798,7 @@ function syncSettingsUi() {
 function applyPerfTier() {
   renderer.pixelRatioCap = PERF_TIERS[state.perfTier].dpr;
   renderer.renderScale = PERF_TIERS[state.perfTier].scale;
-  renderer.resize(); // resolution change is immediate and visible
+  renderer.resize();
   try { localStorage.setItem('dawnwind-perf', String(state.perfTier)); } catch (e) {}
   syncSettingsUi();
 }
@@ -812,10 +812,10 @@ const frameSamples = [];
 let perfWarmup = 0;
 function sampleFrame(rawMs, dt) {
   perfWarmup += dt;
-  if (perfWarmup < 1.2 || rawMs > 400 || rawMs <= 0) return; // spike-proof (tab-switch >400 ms)
+  if (perfWarmup < 1.2 || rawMs > 400 || rawMs <= 0) return;
   frameSamples.push(rawMs);
   if (frameSamples.length > 90) frameSamples.shift();
-  if (frameSamples.length >= 12) { // 12 frames calibrate even at software-GL frame times
+  if (frameSamples.length >= 12) {
     const sorted = [...frameSamples].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     state.frameMs = median;
@@ -987,8 +987,8 @@ function startEncore() {
   el.flash.style.opacity = '0';
   state.score = 0;
   state.endingShown = false;
-  state.onboard = { step: 0, t: 0, done: true, moved: 0 }; // skip guided first 90 s
-  state.moonPhase = 2; // Half Moon, same as a fresh Daily run
+  state.onboard = { step: 0, t: 0, done: true, moved: 0 };
+  state.moonPhase = 2;
   state.day++;
   state.timeOfDay = 0.35;
   presetIndex = 0;
@@ -1211,7 +1211,7 @@ function updatePlayer(dt) {
       spawnParticles(player.pos[0], floorY + 0.2, player.pos[2], 14,
         hex(0xd9c49a), { speed: 2.4, up: 1.1, life: 0.55, size: 0.45 });
       if (player.airTime > 1.15) awardCombo(50, 'BIG AIR');
-      if (player.padAir) { // round3: stick-the-landing ring + thud
+      if (player.padAir) {
         player.padAir = false;
         sound.landRing();
         spawnParticles(player.pos[0], floorY + 0.25, player.pos[2], 26,
@@ -1368,7 +1368,7 @@ function activateResonance(x, y, z, boosted) {
         vx: Math.cos(a) * (boosted ? 7 : 5), vz: Math.sin(a) * (boosted ? 7 : 5) });
   }
   spawnParticles(x, y, z, boosted ? 70 : 44, hex(0xffffff),
-    { speed: 1.2, up: 7.5, life: 1.3, gravity: -1.2, size: 0.6 }); // light pillar
+    { speed: 1.2, up: 7.5, life: 1.3, gravity: -1.2, size: 0.6 });
   el.flash.style.transition = 'none';
   el.flash.style.opacity = boosted ? '0.95' : '0.7';
   requestAnimationFrame(() => {
@@ -1376,7 +1376,7 @@ function activateResonance(x, y, z, boosted) {
     el.flash.style.opacity = '0';
   });
   el.songCard.classList.remove('pulse');
-  void el.songCard.offsetWidth; // restart animation
+  void el.songCard.offsetWidth;
   el.songCard.classList.add('pulse');
   wakeHud();
 }
@@ -1397,7 +1397,7 @@ function onboardTarget() {
   const ob = state.onboard;
   if (ob.done) return null;
   const step = ONBOARD_STEPS[ob.step] || null;
-  if (step && ob.step === 4) { // Daily Song: marker follows today's #1
+  if (step && ob.step === 4) {
     const att = attunedMoonIndex();
     if (att >= 0) return { ...step, x: MOONSHARDS[att].x, z: MOONSHARDS[att].z };
   }
@@ -1407,7 +1407,7 @@ function updateOnboard(dt) {
   const ob = state.onboard;
   if (ob.done) return;
   ob.t += dt;
-  if (ob.t > 90) { ob.done = true; return; } // guidance retires, quest card returns
+  if (ob.t > 90) { ob.done = true; return; }
   while (ob.step < ONBOARD_STEPS.length && ONBOARD_STEPS[ob.step].done()) {
     ob.step++;
     if (ob.step < ONBOARD_STEPS.length) {
@@ -1628,7 +1628,7 @@ function updatePickupsAndQuests(dt) {
   el.prompt.classList.toggle('show', Boolean(prompt));
 }
 
-let MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5]; // activation sequence (indices); Encore/Daily reshuffle it
+let MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5];
 function songOrderFor(seed) {
   const order = [0, 1, 2, 3, 4, 5, 6, 7];
   let h = seed >>> 0 || 1;
@@ -1661,7 +1661,7 @@ const MOON_PHASES = [
   state.songSeed = seed;
   MOON_ORDER = songOrderFor(seed);
   state.encoreTotal = Math.floor(storedNumber('dawnwind-encore'));
-  state.encore = 0; // a fresh session always starts as the Daily Song run
+  state.encore = 0;
   state.runBest = storedNumber('dawnwind-run-best');
 }
 function attunedMoonIndex() {
@@ -1671,7 +1671,7 @@ function attunedMoonIndex() {
 const MOON_NAMES = ['West Meadow', 'Mirror Lake Shore', 'Lighthouse Foot',
   'Mistwood Edge', 'Starspire Slope', 'Obsidian Approach',
   'South-West Highland', 'Emberfall Terrace'];
-const moonOrderPos = (i) => MOON_ORDER.indexOf(i) + 1; // 1..8 in song order
+const moonOrderPos = (i) => MOON_ORDER.indexOf(i) + 1;
 const wrongShardCool = {};
 function dirArrow(tx, tz) {
   const focus = focusPos();
@@ -1681,7 +1681,7 @@ function dirArrow(tx, tz) {
   const len = Math.hypot(dx, dz) || 1;
   const dot = (dx / len) * fwd[0] + (dz / len) * fwd[2];
   const cross = fwd[2] * (dx / len) - fwd[0] * (dz / len);
-  const ang = Math.atan2(cross, dot); // 0 = straight ahead
+  const ang = Math.atan2(cross, dot);
   const arrows = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'];
   return arrows[Math.round(((ang / TAU) % 1 + 1) % 1 * 8) % 8];
 }
@@ -1704,7 +1704,7 @@ function turnMoondial(dial) {
   const cur = state.timeOfDay;
   let next = DIAL_STOPS.find((s) => s.t > cur + 0.02) || DIAL_STOPS[0];
   const wrapped = next.t <= cur;
-  if (wrapped) { // a full turn of the day advances the moon phase
+  if (wrapped) {
     state.moonPhase = (state.moonPhase + 1) % MOON_PHASES.length;
     state.day++;
   }
@@ -1758,7 +1758,7 @@ const VILLAGERS = [
     hint: 'Bram: "Resonance, lad: gather the singing shard, then the next before the song fades."',
     story: 'Bram: "I rang the lighthouse foghorn in the great fog of… eh, press E there yourself." +40' },
 ];
-let dialogue = null; // { villager, stage }
+let dialogue = null;
 const VILLAGER_REQUESTS = {
   'Mira the Baker': { kind: 'boosted', counter: () => state.boostedCollects,
     text: 'Collect a moonshard at boost speed — resonance doubles!',
@@ -1919,7 +1919,7 @@ function computeRoute(env) {
       : BOOST_RINGS.map((t) => ({ ...t, type: 'ring', icon: '◎' }))),
   ];
   let best = null;
-  let bestDetour = 55; // only suggest a toy that is genuinely on the way
+  let bestDetour = 55;
   let current = null;
   let currentDetour = Infinity;
   for (const toy of candidates) {
@@ -1947,7 +1947,7 @@ function routeBonusCheck(name) {
   spawnParticles(route.x, ry + 2.2, route.z, 30, hex(0x7fe3e0),
     { speed: 2.6, up: 4.2, life: 1.2, gravity: -0.8, size: 0.55 });
   el.songCard.classList.remove('pulse');
-  void el.songCard.offsetWidth; // restart animation
+  void el.songCard.offsetWidth;
   el.songCard.classList.add('pulse');
   awardCombo(150, 'ROUTE BONUS');
   toast(`◎ Route bonus! ${name} was on the song route — chain +6 s. ` +
@@ -2044,7 +2044,7 @@ function updateRound2(dt, env) {
   state.boostWindow = Math.max(0, state.boostWindow - dt);
   if (player.padAir && state.apexArmed && !player.grounded) {
     const height = player.pos[1] - groundHeight(player.pos[0], player.pos[2]);
-    if (height > 2.6) { // pad arc only (apex ~6.9 m, power 17, g 21); jumps alone (~1.8 m) never reach it
+    if (height > 2.6) {
       state.apexArmed = false;
       const envN = environmentAt(state.timeOfDay).night;
       if (envN > 0.45 && state.resonance > 0) {
@@ -2275,7 +2275,7 @@ const JUMP_PADS = [
   { x: -88, z: -82, dir: Math.atan2(-10, -14), power: 18, name: 'Lighthouse Bounce' },
 ].map((p) => ({ ...p, cool: 0, squash: 0 }));
 const BOOST_STRIPS = [
-  { x: 0, z: 20, dir: Math.PI, name: 'Village Straight' },        // north road
+  { x: 0, z: 20, dir: Math.PI, name: 'Village Straight' },
   { x: -22, z: 2, dir: Math.atan2(-1, -0.35), name: 'Windmill Run' },
   { x: 40, z: 55, dir: Math.atan2(1, 0.25), name: 'Mistwood Straight' },
   { x: 54, z: -28, dir: Math.atan2(0.8, -1), name: 'Starspire Climb' },
@@ -2419,7 +2419,7 @@ function drawToys() {
     renderer.draw(PAD_MESH, composeMatrix([pad.x, gy, pad.z], pad.dir, 0, 0,
       [bob + sq * 0.35, bob - sq * 0.45, bob + sq * 0.35]));
     drawShadow(pad.x, pad.z, 2.3, 0);
-    if (rng() < 0.06) { // drifting spores so pads read from afar
+    if (rng() < 0.06) {
       spawnParticles(pad.x, gy + 2.3, pad.z, 1, hex(0xffd9a0),
         { speed: 0.5, up: 1.1, life: 1.6, gravity: 0.3, size: 0.42 });
     }
@@ -2454,7 +2454,7 @@ function updateCamera(dt) {
   }
 
   const dist = state.aerial ? 52 : camera.dist;
-  const pitch = state.aerial ? -0.28 : camera.pitch; // oblique aerial: sky and bay stay in frame
+  const pitch = state.aerial ? -0.28 : camera.pitch;
   const fwd = forwardFromYawPitch(camera.yaw, pitch);
   if (!state.aerial && !roverState.active) {
     target[0] += -fwd[2] * 1.15; target[2] += fwd[0] * 1.15;
@@ -2612,7 +2612,7 @@ function render(env) {
     const phGlow = MOON_PHASES[state.moonPhase].glow;
     renderer.draw(moonGl, composeMatrix(moonPos, camera.yaw + Math.PI, -camera.pitch, 0, 0.8 + phGlow * 0.35),
       { unlit: true, doubleSide: true, alpha: env.night * clamp(phGlow, 0.6, 1) });
-    if (state.moonPhase < 3) { // phase shadow bites into the disc
+    if (state.moonPhase < 3) {
       const bite = (3 - state.moonPhase) * 7.5;
       renderer.draw(shadowGl, composeMatrix(
         [moonPos[0] + bite, moonPos[1] + bite * 0.3, moonPos[2] - 4],
@@ -2940,7 +2940,7 @@ function frame(stamp) {
   const rawDt = (stamp - lastStamp) / 1000;
   lastStamp = stamp;
   const dt = clamp(rawDt, 0, 0.05); // delta-time truncation
-  sampleFrame(rawDt * 1000, Math.min(Math.max(rawDt, 0.001), 0.25)); // real elapsed, not clamped game dt
+  sampleFrame(rawDt * 1000, Math.min(Math.max(rawDt, 0.001), 0.25));
 
   const frozen = state.paused || state.helpOpen || state.mapOpen;
   if (!frozen) {
@@ -2965,12 +2965,12 @@ function frame(stamp) {
     updateRound2(dt, environmentAt(state.timeOfDay));
     updateToys(dt);
     ambientWorld(dt, environmentAt(state.timeOfDay));
-    welcomeShown = true; // first frame stays clean: quest card guides
+    welcomeShown = true;
   }
   updateCamera(frozen ? 0.016 : dt);
   const env = environmentAt(state.timeOfDay);
   render(env);
-  updateHud(frozen ? 0 : dt, env); // toast/combo hold while an overlay owns the screen
+  updateHud(frozen ? 0 : dt, env);
 }
 requestAnimationFrame(frame);
 

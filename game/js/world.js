@@ -30,7 +30,7 @@ export const PALETTE = {
 export const WATER_Y = 0.4;
 export const LAKE = { x: -74, z: -14, waterY: 2.1, radius: 27 };
 export const VILLAGE = { x: 0, z: 38 };
-export const SPAWN = { x: 0, z: 56, yaw: 0.05 }; // plaza edge: hero feet clear, village + landmarks ahead
+export const SPAWN = { x: 0, z: 56, yaw: 0.05 };
 
 export const LANDMARKS = [
   { name: 'Elder Rowan', place: 'Dawnwind Village', x: 2, z: 34, quest: 'Speak with Elder Rowan beneath the great oak.', done: 'Rowan smiles. "The valley wind has chosen you, traveller."' },
@@ -76,14 +76,14 @@ export const SHARDS = [
 ];
 
 export const MOONSHARDS = [
-  { x: -34, z: 44, lift: 2.0 },   // west meadow, first easy find
-  { x: LAKE.x + 14, z: LAKE.z + 16, lift: 2.4 }, // Mirror Lake shore
-  { x: -98, z: -88, lift: 3.0 },  // below the lighthouse
-  { x: 66, z: 52, lift: 2.6 },    // Mistwood edge
-  { x: 84, z: -44, lift: 3.2 },   // Starspire slope
-  { x: 30, z: -108, lift: 3.4 },  // Obsidian approach
-  { x: -58, z: 74, lift: 2.2 },   // south-west highland
-  { x: 104, z: 66, lift: 2.8 },   // Emberfall Terrace
+  { x: -34, z: 44, lift: 2.0 },
+  { x: LAKE.x + 14, z: LAKE.z + 16, lift: 2.4 },
+  { x: -98, z: -88, lift: 3.0 },
+  { x: 66, z: 52, lift: 2.6 },
+  { x: 84, z: -44, lift: 3.2 },
+  { x: 30, z: -108, lift: 3.4 },
+  { x: -58, z: 74, lift: 2.2 },
+  { x: 104, z: 66, lift: 2.8 },
 ];
 
 const PATHS = [
@@ -504,7 +504,7 @@ function scatterOK(x, z) {
   if (dist2d(x, z, 66, 60) < 13) return false;
   if (dist2d(x, z, 78, -56) < 12) return false;
   if (dist2d(x, z, 30, -116) < 15) return false;
-  if (dist2d(x, z, 104, 66) < 13) return false; // Emberfall Terrace clearing
+  if (dist2d(x, z, 104, 66) < 13) return false;
   if (distToPaths(x, z) < 3.4) return false;
   return true;
 }
@@ -725,7 +725,7 @@ export function buildStaticWorld() {
 
 export function playerParts() {
   const skin = hex(0xf2c49b);
-  const tunic = hex(0xe86a35); // warm hero contrast
+  const tunic = hex(0xe86a35);
   const trousers = hex(0x274b63);
   const scarf = hex(0xf2b63c);
 
@@ -733,12 +733,12 @@ export function playerParts() {
   torso.box(0, 0.32, 0, 0.62, 0.72, 0.38, tunic);
   torso.box(0, -0.02, 0, 0.66, 0.16, 0.42, PALETTE.woodDark);
   torso.box(0, 0.66, 0.1, 0.5, 0.18, 0.3, scarf);
-  torso.box(0, 0.34, -0.27, 0.5, 0.62, 0.16, hex(0xa06a3a)); // backpack
+  torso.box(0, 0.34, -0.27, 0.5, 0.62, 0.16, hex(0xa06a3a));
 
   const head = new MeshBuilder();
   head.sphere(0, 0.26, 0, 0.31, 5, 8, skin);
   head.sphere(0, 0.4, -0.05, 0.33, 4, 8, hex(0x5a3a22), 0, 0.78); // hair cap
-  head.cone(0, 0.60, 0, 0.30, 0.44, 8, hex(0xf2b63c), 0.12); // gold cap
+  head.cone(0, 0.60, 0, 0.30, 0.44, 8, hex(0xf2b63c), 0.12);
   head.box(0, 0.24, 0.3, 0.1, 0.12, 0.08, skin); // nose
 
   const arm = (side) => {
@@ -865,6 +865,6 @@ export function moonshardMesh() {
 
 export function beaconBeamMesh() {
   const t = new MeshBuilder();
-  t.cylinder(0, 0, 0, 0.45, 3.4, 48, 12, hex(0xffe4ae), 0.55); // beam widens as it sweeps
+  t.cylinder(0, 0, 0, 0.45, 3.4, 48, 12, hex(0xffe4ae), 0.55);
   return t;
 }
