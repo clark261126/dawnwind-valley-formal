@@ -6,7 +6,6 @@ import {
   matMultiply,
   matPerspective,
   viewMatrix,
-  clamp,
 } from './math.js';
 
 const GRADE_GLSL = `
@@ -16,7 +15,7 @@ vec3 gradeColor(vec3 col, float nightAmt) {
   vec3 sc = col * col * (3.0 - 2.0 * col);
   col = mix(col, sc, 0.12);
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(luma), col, mix(1.06, 1.12, nightAmt));
+  col = mix(vec3(luma), col, mix(1.10, 1.15, nightAmt));
   vec3 warmHi = vec3(0.016, 0.006, -0.012) * luma * (1.0 - nightAmt * 0.85);
   vec3 coolLo = vec3(-0.008, 0.001, 0.014) * (1.0 - luma);
   return clamp(col + warmHi + coolLo, 0.0, 1.0);
@@ -94,8 +93,8 @@ void main() {
     vec3 warmSun = uSunColor * mix(vec3(1.38, 1.22, 1.02), vec3(1.0), uNight);
 
     float hemi = n.y * 0.5 + 0.5;
-    float ao = mix(0.66, 1.0, smoothstep(-0.45, 0.75, n.y));
-    float backAO = mix(0.84, 1.0, smoothstep(-0.55, 0.35, ndotl));
+    float ao = mix(0.74, 1.0, smoothstep(-0.45, 0.75, n.y));
+    float backAO = mix(0.88, 1.0, smoothstep(-0.55, 0.35, ndotl));
     vec3 skyAmb = uSkyAmbient * mix(vec3(0.92, 0.98, 1.08), vec3(1.0), uNight);
     vec3 gndAmb = uGroundAmbient * vec3(1.02, 0.96, 0.88);
     vec3 ambient = mix(gndAmb, skyAmb, hemi) * ao * backAO;
@@ -118,20 +117,20 @@ void main() {
     float nh4 = nh2 * nh2;
     float nh16 = nh4 * nh4 * nh4 * nh4;
     float isWater = step(0.985, n.y) * step(vColor.r * 1.18, vColor.b) * step(vWorld.y, 2.5);
-    float spec = (nh16 * 0.10 + isWater * (nh16 * nh16 * 1.15)) * sunVis;
+    float spec = (nh16 * 0.10 + isWater * (nh4 * 0.35 + nh16 * nh16 * 1.6)) * sunVis;
 
     vec3 lit = vColor.rgb * (ambient + warmSun * sunKey + moonLight);
     lit += (warmSun * 0.85 + skyAmb * 0.3) * rim;
     lit += warmSun * spec;
-    lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.5, 0.45), isWater * fres3 * 0.38);
+    lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.35, 0.35), isWater * fres3 * 0.30);
 
     lit += vColor.rgb * vColor.a * (0.22 + 1.65 * uNight);
     col = lit;
   }
 
   float d = viewDist * uFogDensity;
-  float hAtten = mix(1.06, 0.68, clamp((vWorld.y - 4.0) * 0.015, 0.0, 1.0));
-  float farBoost = smoothstep(150.0, 340.0, viewDist) * 0.48;
+  float hAtten = mix(0.92, 0.55, clamp((vWorld.y - 4.0) * 0.015, 0.0, 1.0));
+  float farBoost = smoothstep(150.0, 340.0, viewDist) * 0.20;
   float fogAmt = 1.0 - exp(-d * d * (1.35 * hAtten + farBoost));
   fogAmt *= 1.0 - clamp(vColor.a * 0.25, 0.0, 0.42);
   float celestial = step(0.5, uUnlit) * step(0.8, vColor.a) * step(300.0, viewDist);
@@ -152,15 +151,12 @@ void main() {
 
 const SKY_VERT = `
 attribute vec3 aPos;
-attribute vec4 aColor;
 uniform mat4 uMvp;
 uniform mat4 uModel;
 varying vec3 vWorld;
-varying vec3 vFallbackCol;
 void main() {
   vec4 world = uModel * vec4(aPos, 1.0);
   vWorld = world.xyz;
-  vFallbackCol = aColor.rgb;
   gl_Position = uMvp * vec4(aPos, 1.0);
 }
 `;
@@ -168,7 +164,6 @@ void main() {
 const SKY_FRAG = `
 precision mediump float;
 varying vec3 vWorld;
-varying vec3 vFallbackCol;
 uniform vec3 uCamPos;
 uniform vec3 uSkyTop;
 uniform vec3 uFogColor;
@@ -177,16 +172,15 @@ uniform vec3 uSunColor;
 uniform vec3 uMoonDir;
 uniform float uSunElev;
 uniform float uNight;
-uniform float uHasSkyTop;
 ${GRADE_GLSL}
 void main() {
   vec3 dir = normalize(vWorld - uCamPos);
   float h = clamp(dir.y, 0.0, 1.0);
 
-  vec3 topCol = mix(vFallbackCol, uSkyTop, uHasSkyTop);
+  vec3 topCol = uSkyTop;
   vec3 zenithCol = topCol * mix(vec3(0.76, 0.86, 1.06), vec3(0.82, 0.88, 1.02), uNight);
-  vec3 sky = mix(uFogColor, topCol, sqrt(h));
-  sky = mix(sky, zenithCol, h * h * 0.55);
+  vec3 sky = mix(uFogColor, topCol, pow(h, 0.36));
+  sky = mix(sky, zenithCol, h * h * 0.65);
 
   float horizonBand = exp(-abs(dir.y) * 8.5);
   float sunVis = smoothstep(-0.24, 0.12, uSunElev);
@@ -510,7 +504,6 @@ export class Renderer {
       const ext = gl.getExtension('WEBGL_debug_renderer_info');
       gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
     } catch (e) { gpu = ''; }
-    this.gpuName = gpu || 'GPU (renderer masked by browser)';
     this.isSoftware = /swiftshader|llvmpipe|software|angle \(google/i.test(gpu);
     this.resize();
     gl.enable(gl.DEPTH_TEST);
@@ -554,19 +547,13 @@ export class Renderer {
   }
 
   _deriveEnv(env) {
-    const sunDir = env.sunDir || [0.5, 0.7, -0.5];
-    const elevation = typeof env.elevation === 'number' ? env.elevation : sunDir[1];
-    const night = typeof env.night === 'number'
-      ? env.night
-      : clamp((0.06 - elevation) / 0.2, 0, 1);
+    const { sunDir, elevation, night } = env;
     const mx = -sunDir[0] * 0.7;
     const my = Math.max(0.42, -elevation + 0.35);
     const mz = 0.55;
     const mLen = Math.hypot(mx, my, mz) || 1;
     const moonDir = [mx / mLen, my / mLen, mz / mLen];
-    const hasSkyTop = env.skyTop ? 1 : 0;
-    const skyTop = env.skyTop || env.skyAmbient || env.fogColor;
-    return { elevation, night, moonDir, skyTop, hasSkyTop };
+    return { elevation, night, moonDir, skyTop: env.skyTop };
   }
 
   stats() {
@@ -611,8 +598,7 @@ export class Renderer {
       gl.vertexAttribPointer(loc, entry.itemSize, gl.FLOAT, false, 0, 0);
     };
 
-    const isSky = Boolean(options.sky)
-      || (Boolean(options.unlit) && env.fogDensity === 0 && alpha >= 1 && Boolean(options.doubleSide));
+    const isSky = Boolean(options.unlit) && env.fogDensity === 0 && alpha >= 1 && Boolean(options.doubleSide);
     if (isSky) {
       const { prog, uniforms, attribs } = this.sky;
       this._useProgram(prog);
@@ -625,7 +611,6 @@ export class Renderer {
         gl.uniform3fv(uniforms.uMoonDir, derived.moonDir);
         gl.uniform1f(uniforms.uSunElev, derived.elevation);
         gl.uniform1f(uniforms.uNight, derived.night);
-        gl.uniform1f(uniforms.uHasSkyTop, derived.hasSkyTop);
         this._skySynced = true;
       }
       gl.uniformMatrix4fv(uniforms.uMvp, false, mvp);
@@ -635,9 +620,8 @@ export class Renderer {
         this._lastCull = false;
       }
       gl.depthMask(false);
-      this._syncAttribs([attribs.aPos, attribs.aColor]);
+      this._syncAttribs([attribs.aPos]);
       bind(attribs.aPos, mesh.pos);
-      bind(attribs.aColor, mesh.col);
       gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
       this.drawCalls++; this.triangles += mesh.count / 3;
       gl.depthMask(true);
@@ -715,10 +699,4 @@ export class Renderer {
     gl.disable(gl.BLEND);
   }
 
-  disposeMesh(mesh) {
-    const gl = this.gl;
-    gl.deleteBuffer(mesh.pos.buf);
-    gl.deleteBuffer(mesh.nor.buf);
-    gl.deleteBuffer(mesh.col.buf);
-  }
 }

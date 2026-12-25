@@ -60,9 +60,7 @@ for (let i = 0; i < 11; i++) {
   });
 }
 
-let skyMesh = null;
-let skyBucket = -1;
-function buildSkyDome(top, horizon) {
+function buildSkyDome() {
   const b = new MeshBuilder();
   const rings = 9;
   const segs = 20;
@@ -76,30 +74,20 @@ function buildSkyDome(top, horizon) {
       radius * Math.sin(phi) * Math.sin(theta),
     ];
   };
-  const colAt = (ring) => {
-    const t = clamp(1 - ring / rings, 0, 1);
-    return mixColor(horizon, top, Math.pow(t, 0.72));
-  };
   for (let r = 0; r < rings; r++) {
     for (let s = 0; s < segs; s++) {
       const a = pt(r, s);
       const bPt = pt(r, s + 1);
       const c = pt(r + 1, s + 1);
       const d = pt(r + 1, s);
-      const ca = colAt(r);
-      const cc = colAt(r + 1);
-      const push = (p, col) => {
-        b.pos.push(p[0], p[1], p[2]);
-        b.nor.push(0, 1, 0);
-        b.col.push(col[0], col[1], col[2], 0);
-      };
-      push(a, ca); push(c, cc); push(bPt, ca);
-      push(a, ca); push(d, cc); push(c, cc);
+      const push = (p) => b.pos.push(p[0], p[1], p[2]);
+      push(a); push(c); push(bPt);
+      push(a); push(d); push(c);
     }
   }
-  if (skyMesh) renderer.disposeMesh(skyMesh);
-  skyMesh = b.build(gl);
+  return b.build(gl);
 }
+const skyMesh = buildSkyDome();
 
 function storedNumber(key) {
   try {
@@ -130,7 +118,6 @@ const state = {
   shardChain: 0,
   combo: 0,
   comboTimer: 0,
-  comboLabel: '',
   toastTimer: 0,
   moonPhase: 2, // round2: Half Moon to start
   resonance: 0,
@@ -138,28 +125,20 @@ const state = {
   timeShift: null,
   frameMs: 16,
   perfTier: 1, // round3: 0 High, 1 Balanced, 2 Performance
-  wrongShardHits: 0,
   padLaunches: 0,
-  boostHits: 0,
   ringHits: 0,
   boostWindow: 0, // seconds left where collecting doubles resonance
   boostedCollects: 0,
-  ringExtensions: 0,
-  apexResonances: 0,
   apexArmed: false,
   fpsMedian: 0,
-  frameP95: 0,
   perfCalibrated: false,
-  perfSuggested: -1,
   activation: null, // {t, level, boosted, x,y,z}
-  activations: 0,
-  cpuMs: 0, cpuP95: 0,
   onboard: { step: 0, t: 0, done: false, moved: 0 },
   encore: 0, encoreTotal: 0, runStart: 0, runBest: 0, dailySong: '', songSeed: 0,
   wind: { dir: 0.8, strength: 0.35, gust: 0 },
   request: null, requestsDone: 0,
   routeToy: null, routeBonuses: 0, routeClaimedFor: -1,
-  styleTier: 0, stylePeak: 0, dialTurns: 0,
+  stylePeak: 0, dialTurns: 0,
 };
 
 const player = {
@@ -301,16 +280,16 @@ for (let i = 0; i < 420; i++) {
 }
 
 const ENV_KEYS = [
-  [0.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
+  [0.00, hex(0x101f42), hex(0x27395e), hex(0xaec6ea), hex(0x42598a), hex(0x2b3d42), 0.22],
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
   [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffb84e), hex(0x8fb0e0), hex(0x5f7a72), 1.05],
-  [0.38, hex(0x3590dc), hex(0xf6dcb0), hex(0xffcf7a), hex(0x9ab8e4), hex(0x647a68), 1.14],
-  [0.55, hex(0x1f8fe8), hex(0x8fd0f2), hex(0xffedb8), hex(0xa8d4f0), hex(0x7a9a68), 1.12],
-  [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
+  [0.38, hex(0x2b8fe6), hex(0xc4e2f2), hex(0xffcf7a), hex(0x9ab8e4), hex(0x647a68), 1.14],
+  [0.55, hex(0x1287e0), hex(0x74c2ec), hex(0xffedb8), hex(0x9fd0f2), hex(0x7a9a68), 1.12],
+  [0.70, hex(0x3a8fd8), hex(0xcfe0ea), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
   [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62],
   [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
-  [0.94, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
-  [1.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
+  [0.94, hex(0x101f42), hex(0x27395e), hex(0xaec6ea), hex(0x42598a), hex(0x2b3d42), 0.22],
+  [1.00, hex(0x101f42), hex(0x27395e), hex(0xaec6ea), hex(0x42598a), hex(0x2b3d42), 0.22],
 ];
 
 function environmentAt(t) {
@@ -329,12 +308,12 @@ function environmentAt(t) {
     skyTop: mix(a[1], b[1]),
     fogColor: mix(a[2], b[2]),
     sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.72),
-    skyAmbient: scaleRgb(mix(a[4], b[4]), lerp(0.64, 0.82, night)),
-    groundAmbient: scaleRgb(mix(a[5], b[5]), lerp(0.62, 0.78, night)),
+    skyAmbient: scaleRgb(mix(a[4], b[4]), lerp(0.70, 0.90, night)),
+    groundAmbient: scaleRgb(mix(a[5], b[5]), lerp(0.68, 0.85, night)),
     sunDir,
     elevation,
     night,
-    fogDensity: lerp(0.00072, 0.0021, night),
+    fogDensity: lerp(0.00046, 0.0016, night),
   };
 }
 
@@ -435,7 +414,6 @@ function awardCombo(points, label) {
   if (state.comboTimer > 0) state.combo = Math.min(state.combo + 1, 5);
   else state.combo = 1;
   state.comboTimer = 5.5;
-  state.comboLabel = label;
   const gained = points * state.combo;
   state.score += gained;
   el.combo.textContent = state.combo > 1
@@ -489,8 +467,8 @@ function renderMapBase(size) {
       const wz = (py / size - 0.5) * 460;
       const h = groundHeight(wx, wz);
       let fill;
-      if (h < WATER_Y + 0.3) fill = '#3f8fb8';
-      else if (dist2d(wx, wz, LAKE.x, LAKE.z) < LAKE.radius && h < LAKE.waterY + 0.4) fill = '#4aa8c8';
+      if (h < WATER_Y + 0.3) fill = '#1f8fc4';
+      else if (dist2d(wx, wz, LAKE.x, LAKE.z) < LAKE.radius && h < LAKE.waterY + 0.4) fill = '#35b6d8';
       else if (h > 42) fill = '#eef2f6';
       else if (h > 28) fill = '#9aa0ae';
       else if (h > 17) fill = '#7cb45e';
@@ -826,15 +804,12 @@ function applyPerfTier() {
 }
 function cyclePerfTier() {
   state.perfTier = (state.perfTier + 1) % PERF_TIERS.length;
-  state.perfSuggested = -1;
   applyPerfTier();
   toast(`Performance: ${PERF_TIERS[state.perfTier].name} · ${fpsLabel()} (O to change)`);
   sound.uiClick();
 }
 const frameSamples = [];
 let perfWarmup = 0;
-let perfLowTime = 0;
-let perfSuggestShown = false;
 function sampleFrame(rawMs, dt) {
   perfWarmup += dt;
   if (perfWarmup < 1.2 || rawMs > 400 || rawMs <= 0) return; // spike-proof (tab-switch >400 ms)
@@ -844,17 +819,8 @@ function sampleFrame(rawMs, dt) {
     const sorted = [...frameSamples].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
     state.frameMs = median;
-    state.frameP95 = sorted[Math.floor(sorted.length * 0.95)];
     state.fpsMedian = 1000 / Math.max(median, 0.01);
     state.perfCalibrated = true;
-    if (state.fpsMedian < 30 && state.perfTier < PERF_TIERS.length - 1) {
-      perfLowTime += dt;
-      if (perfLowTime > 2.5 && !perfSuggestShown) {
-        perfSuggestShown = true;
-        state.perfSuggested = Math.min(PERF_TIERS.length - 1,
-          state.fpsMedian < 18 ? 2 : state.perfTier + 1);
-      }
-    } else perfLowTime = 0;
   }
 }
 function fpsLabel() {
@@ -995,16 +961,11 @@ function startEncore() {
   state.shardChain = 0;
   state.resonance = 0;
   state.resonanceTimer = 0;
-  state.wrongShardHits = 0;
   state.boostWindow = 0;
   state.boostedCollects = 0;
-  state.ringExtensions = 0;
-  state.apexResonances = 0;
   state.apexArmed = false;
   state.activation = null;
-  state.activations = 0;
   state.padLaunches = 0;
-  state.boostHits = 0;
   state.ringHits = 0;
   state.combo = 0;
   state.comboTimer = 0;
@@ -1014,7 +975,6 @@ function startEncore() {
   state.routeToy = null;
   state.routeBonuses = 0;
   state.routeClaimedFor = -1;
-  state.styleTier = 0;
   state.stylePeak = 0;
   state.dialTurns = 0;
   for (const v of VILLAGERS) {
@@ -1025,7 +985,6 @@ function startEncore() {
   pendingToast = null; state.toastTimer = 0;
   el.songCard.classList.remove('pulse');
   el.flash.style.opacity = '0';
-  state.comboLabel = '';
   state.score = 0;
   state.endingShown = false;
   state.onboard = { step: 0, t: 0, done: true, moved: 0 }; // skip guided first 90 s
@@ -1033,7 +992,6 @@ function startEncore() {
   state.day++;
   state.timeOfDay = 0.35;
   presetIndex = 0;
-  skyBucket = -1;
   state.timeShift = null;
   state.runStart = state.time;
   state.paused = false;
@@ -1133,7 +1091,6 @@ function completeQuestStep() {
 
 function updatePlayer(dt) {
   const axes = inputAxes();
-  const groundY = groundHeight(player.pos[0], player.pos[2]);
   const feetY = player.pos[1];
   player.coyote = player.grounded ? 0.12 : Math.max(0, player.coyote - dt);
   player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
@@ -1271,7 +1228,6 @@ function updatePlayer(dt) {
     player.grounded = false;
     player.airTime += dt;
   }
-  void groundY;
 
   if (player.grounded && player.speed2d > 0.6) {
     player.runPhase += dt * player.speed2d * 1.55;
@@ -1287,7 +1243,6 @@ function updatePlayer(dt) {
 function updateRover(dt) {
   const axes = inputAxes();
   const r = roverState;
-  const groundY = groundHeight(r.pos[0], r.pos[2]);
 
   const nitroOn = sprinting() && r.nitro > 0.02 && axes.z > 0;
   if (nitroOn) {
@@ -1394,7 +1349,6 @@ function updateRover(dt) {
   r.suspVel += (-115 * r.suspY - 13 * r.suspVel) * dt;
   r.suspY = clamp(r.suspY + r.suspVel * dt, -0.34, 0.24);
   r.wheelSpin += (r.speed / 0.46) * dt;
-  void groundY;
 
   sound.setEngine(true, speedRatio);
   sound.setWind(0.15 + speedRatio * 0.55);
@@ -1403,7 +1357,6 @@ function updateRover(dt) {
 
 function activateResonance(x, y, z, boosted) {
   state.activation = { t: 0, level: state.resonance, boosted, x, y, z };
-  state.activations++;
   sound.resonanceBurst(state.resonance, boosted);
   camera.shake = Math.max(camera.shake, boosted ? 0.42 : 0.28);
   const ring = 26 + state.resonance * 6;
@@ -1511,7 +1464,6 @@ function updatePickupsAndQuests(dt) {
       if (d < 2.7 && i !== attuned) {
         if (state.time >= (wrongShardCool[i] || 0)) {
           wrongShardCool[i] = state.time + 2.6;
-          state.wrongShardHits++;
           sound.wrongShard();
           spawnParticles(s.x, sy, s.z, 22, hex(0xf26d9d),
             { speed: 2.2, up: 1.6, life: 0.8, gravity: -1.5, size: 0.55 });
@@ -1674,7 +1626,6 @@ function updatePickupsAndQuests(dt) {
   interactQueued = false;
   el.prompt.innerHTML = prompt;
   el.prompt.classList.toggle('show', Boolean(prompt));
-  void dt;
 }
 
 let MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5]; // activation sequence (indices); Encore/Daily reshuffle it
@@ -1928,7 +1879,6 @@ function pokeObject(id) {
     toast('The Mirror Crystal rings a clear chord across the lake.', 4);
     if (objectState.crystal === 1) awardCombo(50, 'CRYSTAL CHORD');
   }
-  void focus;
   wakeHud();
 }
 
@@ -2058,7 +2008,6 @@ function updateMastery(dt, env) {
   computeRoute(env);
   const pts = stylePoints();
   const tier = pts >= 16 ? 4 : pts >= 12 ? 3 : pts >= 8 ? 2 : pts >= 4 ? 1 : 0;
-  state.styleTier = tier;
   if (tier > state.stylePeak) {
     state.stylePeak = tier;
     const bonus = 100 * tier;
@@ -2082,7 +2031,6 @@ function updateRound2(dt, env) {
     const f = clamp(sh.t / sh.dur, 0, 1);
     const ease = f * f * (3 - 2 * f);
     state.timeOfDay = (sh.from + (sh.to - sh.from) * ease) % 1;
-    skyBucket = -1;
     if (f >= 1) state.timeShift = null;
   }
   dialSpin = Math.max(0, dialSpin - dt * 0.35);
@@ -2100,7 +2048,6 @@ function updateRound2(dt, env) {
       state.apexArmed = false;
       const envN = environmentAt(state.timeOfDay).night;
       if (envN > 0.45 && state.resonance > 0) {
-        state.apexResonances++;
         state.resonanceTimer += 8;
         const att = attunedMoonIndex();
         if (att >= 0) {
@@ -2186,7 +2133,6 @@ function updateRound2(dt, env) {
 }
 
 function drawRound2(env) {
-  const focus = focusPos();
   for (const dial of DIALS) {
     const gy = groundHeight(dial.x, dial.z);
     renderer.draw(dialGl, composeMatrix([dial.x, gy, dial.z], 0.4, 0, 0));
@@ -2284,7 +2230,6 @@ function drawRound2(env) {
     }
     renderer.drawPoints(pts);
   }
-  void focus;
 }
 
 const PAD_MESH = (() => {
@@ -2410,7 +2355,6 @@ function updateToys(dt) {
     if (Math.abs(along) < 3.4 && Math.abs(across) < 2.1 && focus[1] < gy + 2.4) {
       strip.cool = 1.4;
       strip.flash = 1;
-      state.boostHits++;
       state.boostWindow = Math.max(state.boostWindow, 4);
       if (state.resonance > 0) state.resonanceTimer += 4;
       sound.boostStrip();
@@ -2448,7 +2392,6 @@ function updateToys(dt) {
       state.ringHits++;
       state.boostWindow = Math.max(state.boostWindow, 5);
       if (state.resonance > 0) {
-        state.ringExtensions++;
         state.resonanceTimer += 12;
       }
       sound.boostRing();
@@ -2468,7 +2411,7 @@ function updateToys(dt) {
   }
 }
 
-function drawToys(env) {
+function drawToys() {
   for (const pad of JUMP_PADS) {
     const gy = groundHeight(pad.x, pad.z);
     const sq = pad.squash;
@@ -2496,7 +2439,6 @@ function drawToys(env) {
       ring.yaw + Math.sin(state.time * 0.6 + ring.x) * 0.14, 0, 0, sc),
       { alpha: 0.92, doubleSide: true });
   }
-  void env;
 }
 
 function updateCamera(dt) {
@@ -2642,7 +2584,6 @@ function drawRover() {
     const steerYaw = front ? r.steer * 0.42 : 0;
     renderer.draw(roverWheelGl,
       composeMatrix([wx, r.pos[1] + 0.46, wz], visualYaw + steerYaw, 0, 0));
-    void r.wheelSpin;
   }
   drawShadow(r.pos[0], r.pos[2], 2.1, r.pos[1] - groundHeight(r.pos[0], r.pos[2]));
 }
@@ -2651,17 +2592,10 @@ function render(env) {
   const cam = camera.pos;
   renderer.beginFrame(env, cam, camera.yaw, camera.viewPitch ?? camera.pitch, camera.fov);
 
-  const bucket = Math.round(state.timeOfDay * 60);
-  if (bucket !== skyBucket) {
-    skyBucket = bucket;
-    buildSkyDome(env.skyTop, env.fogColor);
-  }
   const savedFog = env.fogDensity;
   env.fogDensity = 0;
-  renderer.env = env;
   renderer.draw(skyMesh, composeMatrix(cam, 0, 0, 0), { unlit: true, doubleSide: true });
   env.fogDensity = savedFog;
-  renderer.env = env;
 
   const sunPos = [
     cam[0] + env.sunDir[0] * 640,
@@ -2705,7 +2639,7 @@ function render(env) {
   for (const cloud of clouds) {
     renderer.draw(cloud.mesh,
       composeMatrix([cloud.x, cloud.y, cloud.z], 0, 0, 0, cloud.scale),
-      { alpha: 0.92 - env.night * 0.48 });
+      { alpha: 0.94 - env.night * 0.62 });
   }
 
   const millBase = [-40, groundHeight(-40, 12), 12];
@@ -2732,8 +2666,8 @@ function render(env) {
   const obT = onboardTarget();
   const step = obT || LANDMARKS[state.questIndex];
   if (step) {
-    const my = groundHeight(step.x, step.z) + 5.9 + Math.sin(state.time * 2.4) * 0.45;
-    renderer.draw(markerGl, composeMatrix([step.x, my, step.z], state.time * 1.8, 0, 0, 0.78),
+    const my = groundHeight(step.x, step.z) + 6.6 + Math.sin(state.time * 2.4) * 0.45;
+    renderer.draw(markerGl, composeMatrix([step.x, my, step.z], state.time * 1.8, 0, 0, 0.62),
       { alpha: 0.95 });
   }
 
@@ -2794,14 +2728,14 @@ function render(env) {
     }
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
-      { alpha: 0.19 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.13 * env.night, unlit: true, doubleSide: true });
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw + Math.PI, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
-      { alpha: 0.19 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.13 * env.night, unlit: true, doubleSide: true });
   }
 
   drawRound2(env);
-  drawToys(env);
+  drawToys();
   drawRover();
   drawPlayer();
   renderer.drawPoints(particleBuffer());
@@ -3003,7 +2937,6 @@ let welcomeShown = false;
 
 function frame(stamp) {
   requestAnimationFrame(frame);
-  const cpuStart = performance.now();
   const rawDt = (stamp - lastStamp) / 1000;
   lastStamp = stamp;
   const dt = clamp(rawDt, 0, 0.05); // delta-time truncation
