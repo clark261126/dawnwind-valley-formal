@@ -22,32 +22,17 @@
 
   #hud { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.35s; }
   #hud.hidden { opacity: 0; }
-  .card {
-    background: var(--paper);
-    border: 1px solid rgba(23, 48, 60, 0.12);
-    border-radius: 10px;
-    box-shadow: 0 3px 12px rgba(20, 50, 70, 0.16);
-    padding: 5px 9px;
-  }
+  .card { background: var(--paper); border: 1px solid rgba(23, 48, 60, 0.12); border-radius: 10px; box-shadow: 0 3px 12px rgba(20, 50, 70, 0.16); padding: 5px 9px; }
 
   #titleCard { position: absolute; top: 10px; left: 10px; max-width: 240px; background: rgba(255,251,240,0.5); }
   #placeName { font-size: 13px; font-weight: 800; color: var(--teal); }
   #clockLine { font-size: 11px; opacity: 0.8; white-space: nowrap; }
 
-  #compass {
-    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-    width: 180px; height: 24px; overflow: hidden; padding: 0;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
-  }
+  #compass { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 180px; height: 24px; overflow: hidden; padding: 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
   #compassStrip { position: absolute; top: 7px; left: 0; white-space: nowrap; font-weight: 800; font-size: 12px; }
   #compassStrip span { display: inline-block; width: 48px; text-align: center; }
   #compassStrip .north { color: var(--accent); }
-  #compassNeedle {
-    position: absolute; left: 50%; top: 0; transform: translateX(-50%);
-    width: 0; height: 0; border-left: 5px solid transparent;
-    border-right: 5px solid transparent; border-top: 6px solid var(--accent);
-  }
+  #compassNeedle { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--accent); }
 
   #statsCard { position: absolute; top: 10px; right: 10px; display: flex; gap: 10px; align-items: center; background: rgba(255,251,240,0.55); }
   .statRow { font-size: 12.5px; font-weight: 800; white-space: nowrap; }
@@ -60,43 +45,22 @@
   #minimapWrap { position: absolute; right: 10px; bottom: 10px; padding: 3px; background: rgba(255,251,240,0.45); }
   #minimap { width: 94px; height: 94px; display: block; border-radius: 9px; }
 
-  #comboPill {
-    position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%) scale(0.9);
-    background: linear-gradient(135deg, #e0643a, #f2b63c); color: #fff;
-    font-weight: 900; font-size: 19px; padding: 7px 20px; border-radius: 999px;
-    box-shadow: 0 8px 24px rgba(224, 100, 58, 0.45); opacity: 0;
-    transition: opacity 0.18s, transform 0.18s; letter-spacing: 0.4px;
-  }
+  #comboPill { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%) scale(0.9); background: linear-gradient(135deg, #e0643a, #f2b63c); color: #fff; font-weight: 900; font-size: 19px; padding: 7px 20px; border-radius: 999px; box-shadow: 0 8px 24px rgba(224, 100, 58, 0.45); opacity: 0; transition: opacity 0.18s, transform 0.18s; letter-spacing: 0.4px; }
   #comboPill.show { opacity: 1; transform: translateX(-50%) scale(1); }
 
-  #raceCard {
-    position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
-    text-align: center; display: none; padding: 7px 20px;
-  }
+  #raceCard { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); text-align: center; display: none; padding: 7px 20px; }
   #raceCard.show { display: block; }
   #raceTime { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
   #raceGate { font-size: 12.5px; font-weight: 700; color: var(--teal); }
 
-  #toast {
-    position: absolute; bottom: 86px; left: 50%; transform: translate(-50%, 6px);
-    background: rgba(23, 48, 60, 0.66); color: #fff7e8; font-size: 13px; font-weight: 700;
-    padding: 6px 14px; border-radius: 999px; opacity: 0; transition: all 0.3s;
-    max-width: 62vw; text-align: center; line-height: 1.35; pointer-events: none;
-  }
+  #toast { position: absolute; bottom: 86px; left: 50%; transform: translate(-50%, 6px); background: rgba(23, 48, 60, 0.66); color: #fff7e8; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 999px; opacity: 0; transition: all 0.3s; max-width: 62vw; text-align: center; line-height: 1.35; pointer-events: none; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-  #prompt {
-    position: absolute; bottom: 24%; left: 50%; transform: translateX(-50%);
-    background: rgba(255, 251, 240, 0.95); border-radius: 999px; padding: 7px 18px;
-    font-weight: 800; font-size: 14.5px; display: none;
-    box-shadow: 0 6px 18px rgba(20,50,70,0.25);
-  }
+  #prompt { position: absolute; bottom: 24%; left: 50%; transform: translateX(-50%); background: rgba(255, 251, 240, 0.95); border-radius: 999px; padding: 7px 18px; font-weight: 800; font-size: 14.5px; display: none; box-shadow: 0 6px 18px rgba(20,50,70,0.25); }
   #prompt.show { display: block; }
   #prompt b { color: var(--accent); }
 
-  #speedo {
-    position: absolute; right: 118px; bottom: 14px; text-align: right; display: none;
-  }
+  #speedo { position: absolute; right: 118px; bottom: 14px; text-align: right; display: none; }
   #speedo.show { display: block; }
   #speedVal { font-size: 26px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
   #speedUnit { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; opacity: 0.65; }
@@ -104,35 +68,19 @@
   #nitroFill { height: 100%; width: 100%; background: linear-gradient(90deg, #2e8c8c, #57c8e8); border-radius: 5px; }
   #driftLabel { font-size: 12px; font-weight: 900; color: var(--accent); height: 15px; letter-spacing: 1px; }
 
-  .overlay {
-    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-    background: rgba(18, 38, 52, 0.45); pointer-events: auto;
-  }
+  .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(18, 38, 52, 0.45); pointer-events: auto; }
   .overlay.show { display: flex; }
-  .panel {
-    background: var(--paper); border-radius: 20px; padding: 28px 34px;
-    max-width: 620px; width: min(92vw, 620px); max-height: 88vh; overflow: auto;
-    box-shadow: 0 24px 60px rgba(10, 30, 45, 0.4);
-  }
+  .panel { background: var(--paper); border-radius: 20px; padding: 28px 34px; max-width: 620px; width: min(92vw, 620px); max-height: 88vh; overflow: auto; box-shadow: 0 24px 60px rgba(10, 30, 45, 0.4); }
   .panel h2 { font-size: 26px; margin-bottom: 6px; }
   .panel p { line-height: 1.55; font-size: 15px; }
   .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 26px; margin: 16px 0; font-size: 14.5px; }
-  .keys b {
-    display: inline-block; min-width: 74px; color: var(--accent); font-weight: 900;
-  }
+  .keys b { display: inline-block; min-width: 74px; color: var(--accent); font-weight: 900; }
   .panel .closeHint { margin-top: 14px; font-size: 13px; opacity: 0.7; font-weight: 700; }
   #bigmap { display: block; margin: 8px auto; border-radius: 12px; max-width: 100%; }
 
-  #runPill {
-    position: absolute; top: 104px; left: 50%; transform: translateX(-50%);
-    font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums;
-    padding: 5px 16px; border-radius: 999px; color: var(--teal);
-  }
+  #runPill { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; padding: 5px 16px; border-radius: 999px; color: var(--teal); }
   body.night #runPill { color: #7fe3e0; }
-  #perfCard {
-    position: absolute; left: 16px; top: 148px; font-size: 12.5px; font-weight: 700;
-    display: none; font-variant-numeric: tabular-nums; line-height: 1.6; max-width: 520px;
-  }
+  #perfCard { position: absolute; left: 16px; top: 148px; font-size: 12.5px; font-weight: 700; display: none; font-variant-numeric: tabular-nums; line-height: 1.6; max-width: 520px; }
   #perfCard.show { display: block; }
 
   body.night .card { background: rgba(16, 28, 46, 0.78); color: #e8eef8; border-color: rgba(180,205,240,0.22); }
@@ -141,10 +89,7 @@
   body.night #prompt { background: rgba(16,28,46,0.9); color: #e8eef8; }
   #endingStats { margin: 14px 0; font-size: 16px; line-height: 1.7; font-weight: 700; }
   .endingBtns { display: flex; gap: 12px; justify-content: center; margin-top: 16px; }
-  .endingBtns button {
-    font: inherit; font-weight: 900; cursor: pointer; border: 0; border-radius: 999px;
-    padding: 10px 22px; background: var(--teal); color: #fff;
-  }
+  .endingBtns button { font: inherit; font-weight: 900; cursor: pointer; border: 0; border-radius: 999px; padding: 10px 22px; background: var(--teal); color: #fff; }
   .endingBtns button.alt { background: var(--accent); }
   #titleCard, #statsCard, #questCard, #minimapWrap, #compass, #songCard, #settingsCard, #requestPill { transition: opacity 0.9s ease, transform 0.9s ease; }
   body.hud-idle #titleCard, body.hud-idle #statsCard,
