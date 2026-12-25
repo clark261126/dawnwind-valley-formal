@@ -52,8 +52,8 @@ const markerGl = (() => {
 
 const balloons = [
   { mesh: balloonMesh(hex(0xe0643a), PALETTE.cream).build(gl), cx: -60, cz: -70, r: 55, h: 44, speed: 0.021, phase: 0.55 },
-  { mesh: balloonMesh(hex(0x3a8a8c), hex(0xf2c14e)).build(gl), cx: 55, cz: -20, r: 70, h: 74, speed: -0.016, phase: 2.4 },
-  { mesh: balloonMesh(hex(0x9a5fc0), PALETTE.cream).build(gl), cx: 0, cz: 60, r: 85, h: 84, speed: 0.012, phase: 4.4 },
+  { mesh: balloonMesh(hex(0x3a8a8c), hex(0xf2c14e)).build(gl), cx: 55, cz: -20, r: 70, h: 63, speed: -0.016, phase: 2.4 },
+  { mesh: balloonMesh(hex(0xc2405e), PALETTE.cream).build(gl), cx: 0, cz: 60, r: 85, h: 71, speed: 0.012, phase: 4.4 },
 ];
 const clouds = [];
 for (let i = 0; i < 11; i++) {
@@ -331,7 +331,7 @@ const ENV_KEYS = [
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
   [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffc06a), hex(0x86a8cc), hex(0x5a6a4c), 0.95],
   [0.38, hex(0x3590dc), hex(0xf2e0ba), hex(0xffd98f), hex(0x94badd), hex(0x607452), 1.08],
-  [0.55, hex(0x2f8ad8), hex(0xe2f0f0), hex(0xffedb8), hex(0x9abfe0), hex(0x647a54), 1.12],
+  [0.55, hex(0x2f8ad8), hex(0xd2e6ef), hex(0xffedb8), hex(0x9abfe0), hex(0x647a54), 1.12],
   [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
   [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62],
   [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
@@ -361,7 +361,7 @@ function environmentAt(t) {
     sunDir,
     elevation,
     night,
-    fogDensity: lerp(0.00165, 0.0021, night),
+    fogDensity: lerp(0.0013, 0.0021, night),
   };
 }
 
@@ -2530,7 +2530,7 @@ const PAD_MESH = (() => {
   const t = new MeshBuilder();
   t.ring(0, 0.12, 0, 1.7, 2.35, 22, hex(0x2e8c8c), 0.75);
   t.cylinder(0, 0, 0, 0.85, 0.62, 1.05, 10, PALETTE.cream);
-  t.sphere(0, 1.22, 0, 1.55, 5, 12, hex(0xd94f3d), 0.35, 0.55);
+  t.sphere(0, 1.22, 0, 1.55, 5, 12, hex(0xb83c2e), 0.17, 0.55);
   [[0.8, 1.72, 0.4], [-0.9, 1.62, -0.3], [0.1, 1.95, -0.8], [-0.4, 1.8, 0.9]]
     .forEach(([x, y, z]) => t.sphere(x, y, z, 0.3, 4, 7, PALETTE.cream, 0.25, 0.5));
   return t.build(gl);
@@ -2759,8 +2759,8 @@ function updateCamera(dt) {
     }
   }
 
-  const dist = state.aerial ? 50 : camera.dist;
-  const pitch = state.aerial ? -0.74 : camera.pitch;
+  const dist = state.aerial ? 52 : camera.dist;
+  const pitch = state.aerial ? -0.28 : camera.pitch; // oblique aerial: sky and bay stay in frame
   const fwd = forwardFromYawPitch(camera.yaw, pitch);
   if (!state.aerial && !roverState.active) {
     target[0] += -fwd[2] * 1.15; target[2] += fwd[0] * 1.15;
@@ -2926,7 +2926,7 @@ function render(env) {
       { unlit: true, doubleSide: true, alpha: 0.95 });
   }
   if (env.night > 0.25) {
-    const moonDir = normalize3([-env.sunDir[0] * 0.7, Math.max(0.42, -env.elevation + 0.35), 0.55]);
+    const moonDir = normalize3([-env.sunDir[0] * 0.7, Math.max(0.3, -env.elevation * 0.36), -0.55]);
     const moonPos = [cam[0] + moonDir[0] * 640, cam[1] + moonDir[1] * 640, cam[2] + moonDir[2] * 640];
     const phGlow = MOON_PHASES[state.moonPhase].glow;
     renderer.draw(moonGl, composeMatrix(moonPos, camera.yaw + Math.PI, -camera.pitch, 0, 0.8 + phGlow * 0.35),
@@ -3062,10 +3062,10 @@ function render(env) {
     }
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
-      { alpha: 0.22 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.34 * env.night, unlit: true, doubleSide: true });
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw + Math.PI, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
-      { alpha: 0.22 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.34 * env.night, unlit: true, doubleSide: true });
   }
 
   drawRound2(env);

@@ -23,7 +23,7 @@ vec3 gradeColor(vec3 col, float nightAmt) {
   col = mix(col, sc, 0.12);
   // Subtle saturation lift
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(luma), col, mix(1.10, 1.12, nightAmt));
+  col = mix(vec3(luma), col, mix(1.06, 1.12, nightAmt));
   // Subtle warm-highlight / cool-shadow split tone
   vec3 warmHi = vec3(0.016, 0.006, -0.012) * luma * (1.0 - nightAmt * 0.85);
   vec3 coolLo = vec3(-0.008, 0.001, 0.014) * (1.0 - luma);

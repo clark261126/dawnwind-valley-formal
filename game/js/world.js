@@ -29,7 +29,7 @@ export const PALETTE = {
   leaf: hex(0x4f9e4a), autumn: hex(0xe48a38), cream: hex(0xf5e8cc), plaster: hex(0xefd9b6),
   plasterWarm: hex(0xf2d2b0), roofRed: hex(0xb84a30), roofTeal: hex(0x2f7f8c), roofSlate: hex(0x4a5f8c),
   roofOchre: hex(0xcf7a2e), roofSage: hex(0x4a7a58), wood: hex(0x9a6b42), woodDark: hex(0x6b462a),
-  stone: hex(0xa8aabb), crystal: hex(0x7fe3e0), gold: hex(0xffc93c), lantern: hex(0xffdc8e),
+  stone: hex(0xa8aabb), crystal: hex(0x7fe3e0), gold: hex(0xffc93c), lantern: hex(0xffa63e),
   white: hex(0xffffff),
 };
 
@@ -202,7 +202,7 @@ function terrainColor(x, z, h) {
 
   // Rocky peaks & cliffs: warm granite on mid ridges, dark slate on steep/high faces.
   const rockTone = mixColor(PALETTE.rockWarm, PALETTE.rock, smoothstep(18, 38, h));
-  c = mixColor(c, rockTone, smoothstep(0.48, 0.98, slope));
+  c = mixColor(c, rockTone, smoothstep(0.41, 0.98, slope));
   c = mixColor(c, PALETTE.rockDark, smoothstep(26, 46, h) * (0.45 + 0.4 * smoothstep(0.4, 0.9, slope)));
   // Snow caps cling to high elevations and ease off steep rocky cliff ribs.
   const snowMask = smoothstep(37, 50, h + fine * 4.5 - slope * 6.5);
@@ -604,10 +604,10 @@ export function buildStaticWorld() {
   // without a shadow-map pass (performance red line).
   const contactShadow = (x, z, r) => {
     const disc = new MeshBuilder();
-    disc.disc(0, 0, 0, r, 18, hex(0x3d6b38));
-    b.place(disc, [x + r * 0.22, groundHeight(x, z) + 0.07, z + r * 0.14]);
+    disc.disc(0, 0, 0, r, 18, hex(0x2e5230));
+    b.place(disc, [x + r * 0.36, groundHeight(x, z) + 0.07, z + r * 0.22]);
   };
-  for (const [hx, hz] of houseSpots) contactShadow(hx, hz, 4.6);
+  for (const [hx, hz] of houseSpots) contactShadow(hx, hz, 5.3);
   contactShadow(-2, 33, 5.2);
   b.place(greatOak(), [-2, villageY - 0.1, 33], 0.4);
   b.place(marketStall(rng, PALETTE.roofRed), [7.5, villageY, 43], -0.5);
@@ -743,7 +743,7 @@ export function buildStaticWorld() {
     const s = 0.66 + rng() * 0.72;
     const gy = groundHeight(x, z);
     const shade = new MeshBuilder();
-    shade.disc(0, 0, 0, 1.9 * s, 12, hex(0x3d6b38));
+    shade.disc(0, 0, 0, 2.25 * s, 12, hex(0x2e5230));
     b.place(shade, [x + 0.5 * s, gy + 0.06, z + 0.3 * s]);
     b.place(tree, [x, gy - 0.15, z], rng() * Math.PI * 2,
       (rng() - 0.5) * 0.07, (rng() - 0.5) * 0.07, s);
@@ -765,7 +765,7 @@ export function buildStaticWorld() {
   // grass tufts and wildflowers for close-up texture
   let tufts = 0;
   guard = 0;
-  while (tufts < 620 && guard++ < 9000) {
+  while (tufts < 360 && guard++ < 9000) {
     // Half the tufts cluster near the village/spawn foreground where the
     // camera actually looks; total count unchanged (performance).
     const near = rng() < 0.52;
@@ -774,8 +774,8 @@ export function buildStaticWorld() {
     const h = groundHeight(x, z);
     if (h < 2.4 || h > 34 || slopeAt(x, z) > 0.9) continue;
     const tuft = new MeshBuilder();
-    const c = jitterColor(rng() < 0.5 ? PALETTE.grassHigh : PALETTE.pineLight, rng, 0.12);
-    tuft.cone(0, 0, 0, 0.34, 0.75, 4, c);
+    const c = jitterColor(rng() < 0.5 ? PALETTE.grassLow : PALETTE.meadowHigh, rng, 0.12);
+    tuft.cone(0, 0, 0, 0.5, 0.44, 4, c);
     b.place(tuft, [x, h - 0.05, z], rng() * Math.PI, 0, 0, 0.8 + rng() * 0.9);
     tufts++;
   }
@@ -795,15 +795,6 @@ export function buildStaticWorld() {
     flowers++;
   }
 
-  // Thermal hoops: deliberately subtle rings, stacked up each column.
-  for (const th of THERMALS) {
-    const baseY = groundHeight(th.x, th.z);
-    for (let i = 0; i < 3; i++) {
-      const hoop = new MeshBuilder();
-      hoop.ring(0, 0, 0, 2.85, 3.05, 26, hex(0x8fc8cc), 0.1);
-      b.place(hoop, [th.x, baseY + 3.5 + i * 7.5, th.z]);
-    }
-  }
 
   return b;
 }
@@ -889,8 +880,8 @@ export function roverParts() {
 
 export function balloonMesh(colorA, colorB) {
   const t = new MeshBuilder();
-  t.sphere(0, 3.4, 0, 2.6, 7, 12, colorA, 0, 1.12);
-  t.sphere(0, 3.4, 0, 2.64, 3, 12, colorB, 0, 0.42);
+  t.sphere(0, 3.4, 0, 3.3, 7, 12, colorA, 0, 1.12);
+  t.sphere(0, 3.4, 0, 3.34, 3, 12, colorB, 0, 0.42);
   t.cylinder(0, 0.55, 0, 0.28, 0.95, 1.15, 8, colorB);
   t.box(0, 0, 0, 1.15, 0.95, 1.15, PALETTE.wood);
   t.box(0, 0.52, 0, 1.3, 0.14, 1.3, PALETTE.woodDark);
@@ -905,7 +896,7 @@ export function cloudMesh(rng) {
   const puffs = 4 + Math.floor(rng() * 3);
   for (let i = 0; i < puffs; i++) {
     t.sphere((i - puffs / 2) * 3.1 + rng() * 1.4, rng() * 0.55, (rng() - 0.5) * 3,
-      2.2 + rng() * 1.8, 5, 8, hex(0xffffff), 0.42, 0.34);
+      2.2 + rng() * 1.8, 5, 8, hex(0xffffff), 0.42, 0.55);
   }
   return t;
 }
