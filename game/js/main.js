@@ -1,7 +1,3 @@
-// Dawnwind Valley — game logic.
-// Third-person exploration: quest chain, glider + thermals, drift rover,
-// Grand Prix gates, combo scoring, day/night cycle, minimap. Rendering is
-// the tiny WebGL layer in gl.js; the valley itself is built in world.js.
 
 import { Renderer, MeshBuilder } from './gl.js';
 import {
@@ -23,7 +19,6 @@ const gl = renderer.gl;
 const sound = new SoundKit();
 const rng = makeRng(777001);
 
-// --------------------------------------------------------------------- meshes
 
 const staticMesh = buildStaticWorld().build(gl);
 const parts = playerParts();
@@ -67,7 +62,6 @@ for (let i = 0; i < 11; i++) {
   });
 }
 
-// Gradient sky dome, rebuilt when the time-of-day bucket changes.
 let skyMesh = null;
 let skyBucket = -1;
 function buildSkyDome(top, horizon) {
@@ -96,7 +90,6 @@ function buildSkyDome(top, horizon) {
       const d = pt(r + 1, s);
       const ca = colAt(r);
       const cc = colAt(r + 1);
-      // Winding flipped: we view the dome from inside.
       const push = (p, col) => {
         b.pos.push(p[0], p[1], p[2]);
         b.nor.push(0, 1, 0);
@@ -110,11 +103,7 @@ function buildSkyDome(top, horizon) {
   skyMesh = b.build(gl);
 }
 
-// ---------------------------------------------------------------------- state
 
-// Round7 freeze: every persisted number is parsed defensively. A missing,
-// corrupt or non-finite value (private mode, hand-edited storage) falls
-// back to 0 instead of poisoning timers/bests with NaN.
 function storedNumber(key) {
   try {
     const raw = localStorage.getItem(key);
@@ -156,25 +145,20 @@ const state = {
   padLaunches: 0,
   boostHits: 0,
   ringHits: 0,
-  // round4: physics toys x night resonance linkage
   boostWindow: 0, // seconds left where collecting doubles resonance
   boostedCollects: 0,
   ringExtensions: 0,
   apexResonances: 0,
   apexArmed: false,
-  // round4: performance calibration (smoothed, spike-proof)
   fpsMedian: 0,
   frameP95: 0,
   perfCalibrated: false,
   perfSuggested: -1,
-  // round5: activation moment + first-90-seconds onboarding + CPU frame time
   activation: null, // {t, level, boosted, x,y,z}
   activations: 0,
   cpuMs: 0, cpuP95: 0,
   onboard: { step: 0, t: 0, done: false, moved: 0 },
-  // round6: Encore / Daily Song replayability (lightweight, clean reset)
   encore: 0, encoreTotal: 0, runStart: 0, runBest: 0, dailySong: '', songSeed: 0,
-  // round8: mastery loop — villager requests, resonance route, wind, style
   wind: { dir: 0.8, strength: 0.35, gust: 0 },
   request: null, requestsDone: 0,
   routeToy: null, routeBonuses: 0, routeClaimedFor: -1,
@@ -239,7 +223,6 @@ const camera = {
 const keys = new Set();
 let interactQueued = false;
 
-// ------------------------------------------------------------------ particles
 
 const particles = [];
 const PERF_TIERS = [
@@ -247,7 +230,6 @@ const PERF_TIERS = [
   { name: 'Balanced', dpr: 1.25, scale: 0.85, particles: 0.65, ambient: 0.7, mapEvery: 2 },
   { name: 'Performance', dpr: 1.0, scale: 0.7, particles: 0.35, ambient: 0.4, mapEvery: 4 },
 ];
-// Round4: tier persists across sessions; switching never touches volume/mute.
 try {
   const rawTier = localStorage.getItem('dawnwind-perf');
   const savedTier = rawTier === null ? -1 : Number(rawTier);
@@ -314,7 +296,6 @@ function particleBuffer() {
   return out;
 }
 
-// Fixed star field directions, re-centred on the camera every frame.
 const starDirs = [];
 for (let i = 0; i < 420; i++) {
   const a = rng() * TAU;
@@ -323,9 +304,7 @@ for (let i = 0; i < 420; i++) {
   starDirs.push([Math.cos(a) * r, y, Math.sin(a) * r, 0.5 + rng()]);
 }
 
-// ---------------------------------------------------------------- environment
 
-// Keyframes: [time, skyTop, horizon/fog, sun, skyAmbient, groundAmbient, sunI]
 const ENV_KEYS = [
   [0.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
@@ -346,7 +325,6 @@ function environmentAt(t) {
   const b = ENV_KEYS[i + 1];
   const f = clamp((t - a[0]) / Math.max(b[0] - a[0], 1e-5), 0, 1);
   const mix = (ca, cb) => mixColor(ca, cb, f);
-  // Sun travels east -> west, dipping below the horizon at night.
   const sunAngle = (t - 0.25) * TAU;
   const elevation = Math.sin(sunAngle);
   const azimuth = Math.cos(sunAngle);
@@ -392,7 +370,6 @@ function phaseName(t) {
   return 'Dusk';
 }
 
-// ----------------------------------------------------------------------- HUD
 
 const el = {
   hud: $('hud'),
@@ -443,11 +420,6 @@ const el = {
     `<div class="songPip">${i + 1}</div>`).join('');
 }
 
-// Round9 toast discipline: core information is never clobbered by a
-// later system message in the same beat. A busy toast queues ONE
-// pending core message (latest wins, expires if stale); low-priority
-// flavour (Style rank) never queues and never overwrites; urgent
-// messages (Encore) show at once and clear the queue.
 let pendingToast = null;
 function showToast(message, seconds) {
   wakeHud();
@@ -511,7 +483,6 @@ function placeNameAt(x, z) {
   return best ? best.name : 'Dawnwind Valley';
 }
 
-// Pre-rendered parchment maps: terrain tinted by height, water in blue.
 function renderMapBase(size) {
   const c = document.createElement('canvas');
   c.width = size;
@@ -546,7 +517,6 @@ function drawMap(canvasEl, base, labelled) {
   ctx.drawImage(base, 0, 0);
   const toPx = (wx, wz) => [(wx / 460 + 0.5) * size, (wz / 460 + 0.5) * size];
 
-  // shards still waiting
   ctx.fillStyle = '#f2b63c';
   SHARDS.forEach((s, i) => {
     if (state.shardsTaken.has(i)) return;
@@ -555,8 +525,6 @@ function drawMap(canvasEl, base, labelled) {
     ctx.arc(px, py, labelled ? 3.4 : 2.2, 0, TAU);
     ctx.fill();
   });
-  // moonshards only show on the map after dark; round3: the attuned one
-  // gets a pulsing white ring + its song number, the rest stay dim.
   if (environmentAt(state.timeOfDay).night > 0.5) {
     const attuned = attunedMoonIndex();
     MOONSHARDS.forEach((s, i) => {
@@ -578,7 +546,6 @@ function drawMap(canvasEl, base, labelled) {
       }
     });
   }
-  // round3 toys on the map: red pads, gold strips, cyan rings
   JUMP_PADS.forEach((p) => {
     const [px, py] = toPx(p.x, p.z);
     ctx.fillStyle = '#d94f3d';
@@ -595,7 +562,6 @@ function drawMap(canvasEl, base, labelled) {
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.arc(px, py, labelled ? 4.4 : 3.2, 0, TAU); ctx.stroke();
   });
-  // round8: suggested route toy gets a white ring; request villager a pink dot
   if (state.routeToy) {
     const [px, py] = toPx(state.routeToy.x, state.routeToy.z);
     ctx.strokeStyle = '#ffffff';
@@ -612,7 +578,6 @@ function drawMap(canvasEl, base, labelled) {
       ctx.beginPath(); ctx.arc(px, py, labelled ? 4.6 : 3.4, 0, TAU); ctx.fill();
     }
   }
-  // gates during a race
   if (race.active) {
     GATES.forEach((g, i) => {
       const [px, py] = toPx(g.x, g.z);
@@ -622,7 +587,6 @@ function drawMap(canvasEl, base, labelled) {
       ctx.fill();
     });
   }
-  // landmarks
   ctx.font = `700 ${labelled ? 12 : 9}px sans-serif`;
   LANDMARKS.slice(1, 5).forEach((lm, i) => {
     const [px, py] = toPx(lm.x, lm.z);
@@ -636,7 +600,6 @@ function drawMap(canvasEl, base, labelled) {
       ctx.fillText(lm.name, px + 7, py + 4);
     }
   });
-  // quest star
   const quest = LANDMARKS[state.questIndex];
   if (quest) {
     const [px, py] = toPx(quest.x, quest.z);
@@ -656,7 +619,6 @@ function drawMap(canvasEl, base, labelled) {
     ctx.fill();
     ctx.stroke();
   }
-  // player arrow
   const focus = roverState.active ? roverState : player;
   const [px, py] = toPx(focus.pos[0], focus.pos[2]);
   const heading = roverState.active ? roverState.heading : player.heading;
@@ -675,8 +637,6 @@ function drawMap(canvasEl, base, labelled) {
   ctx.fill();
   ctx.stroke();
   ctx.restore();
-  // Round9 wind arrow (top-left): direction the wind blows toward,
-  // gold and longer during a gust. Map x = east, map y = south.
   {
     const cx = labelled ? 26 : 17;
     const cy = labelled ? 26 : 17;
@@ -705,13 +665,11 @@ function drawMap(canvasEl, base, labelled) {
       ctx.fillText(state.wind.gust > 0 ? 'GUST' : 'wind', cx - 11, cy + r + 12);
     }
   }
-  // north tick
   ctx.fillStyle = '#e0643a';
   ctx.font = `900 ${labelled ? 15 : 11}px sans-serif`;
   ctx.fillText('N', size - (labelled ? 22 : 15), labelled ? 20 : 14);
 }
 
-// ---------------------------------------------------------------------- input
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
@@ -863,7 +821,6 @@ function inputAxes() {
 const sprinting = () => keys.has('ShiftLeft') || keys.has('ShiftRight');
 const spaceHeld = () => keys.has('Space');
 
-// ------------------------------------------------- round3 settings / perf
 function syncSettingsUi() {
   el.muteBtn.textContent = sound.enabled && sound.volume > 0 ? '🔊' : '🔇';
 }
@@ -881,8 +838,6 @@ function cyclePerfTier() {
   toast(`Performance: ${PERF_TIERS[state.perfTier].name} · ${fpsLabel()} (O to change)`);
   sound.uiClick();
 }
-// Round4 anti-error FPS: median of recent frames, warm-up + tab-switch
-// spikes excluded, software rendering labelled instead of misleading.
 const frameSamples = [];
 let perfWarmup = 0;
 let perfLowTime = 0;
@@ -899,15 +854,12 @@ function sampleFrame(rawMs, dt) {
     state.frameP95 = sorted[Math.floor(sorted.length * 0.95)];
     state.fpsMedian = 1000 / Math.max(median, 0.01);
     state.perfCalibrated = true;
-    // Auto tier suggestion: sustained low FPS -> suggest (never force,
-    // never lose settings). Software GL gets the same honest suggestion.
     if (state.fpsMedian < 30 && state.perfTier < PERF_TIERS.length - 1) {
       perfLowTime += dt;
       if (perfLowTime > 2.5 && !perfSuggestShown) {
         perfSuggestShown = true;
         state.perfSuggested = Math.min(PERF_TIERS.length - 1,
           state.fpsMedian < 18 ? 2 : state.perfTier + 1);
-        // silent: tier hint lives in the P perf card, not over the vista
       }
     } else perfLowTime = 0;
   }
@@ -917,11 +869,6 @@ function fpsLabel() {
   const base = `${Math.round(state.fpsMedian)} FPS`;
   return renderer.isSoftware ? `${base} (software GL)` : base;
 }
-// Round5 real-device acceptance: CPU frame cost is measurable even under
-// software GL (it is JS + draw submission, not rasterisation), and the
-// per-tier pixel/particle budget is exact arithmetic, so judges get
-// numbers instead of a bare SwiftShader FPS. Raster FPS itself is only
-// claimed from the workload size, never invented.
 const cpuSamples = [];
 function sampleCpu(ms) {
   if (ms <= 0 || ms > 50) return; // capture/tab spikes are not frame cost
@@ -949,9 +896,6 @@ function tierTable() {
 function perfReport() {
   const st = renderer.stats();
   const workloadPass = st.drawCalls < 220 && st.triangles < 400000;
-  // Steady-state CPU cost is the median; p95 under software GL includes
-  // rasteriser backpressure in draw submission, so it is reported, not
-  // used as the pass gate (it is a real-hardware number only there).
   const cpuPass = state.cpuMs > 0 && state.cpuMs < 8;
   return { softwareGL: renderer.isSoftware, gpu: renderer.gpuName,
     fpsMedian: Math.round(state.fpsMedian), frameMedianMs: +state.frameMs.toFixed(1),
@@ -979,7 +923,6 @@ el.muteBtn.addEventListener('click', () => {
 });
 applyPerfTier();
 
-// ------------------------------------------------------------------- gameplay
 
 function focusPos() {
   return roverState.active ? roverState.pos : player.pos;
@@ -999,7 +942,6 @@ function toggleRover() {
     toast('You hop out of the rover.');
     return;
   }
-  // Summon: the rover trundles in beside you, already facing your view.
   const fwd = forwardFromYawPitch(camera.yaw, 0);
   roverState.pos = [
     player.pos[0] + fwd[0] * 3.4,
@@ -1049,7 +991,6 @@ function finishRace() {
   toast(`${medal} — ${formatTime(t)}.${bestNote}`, 5);
 }
 
-// ---------------------------------------------------------- endgame closure
 
 function allCollectionsDone() {
   return state.questIndex >= LANDMARKS.length
@@ -1093,14 +1034,6 @@ function closeEnding(restart) {
   $('endingOverlay').classList.remove('show');
   if (restart) startEncore();
 }
-// Round6 Encore, Round7 freeze-hardened: one-key replay with a fresh
-// seeded song order, a run timer (best persisted) and a rotating
-// modifier. The reset is total for run state — collections, quest,
-// resonance/boost windows, dialogue, race, rover, player physics,
-// camera, overlays and one-shot object counters all return to spawn
-// defaults, so pressing N from any state (paused, mid-race, mid-dialogue,
-// boosted, airborne, in the rover) lands in the same clean run.
-// Settings, volume, perf tier and race/run bests survive by design.
 function startEncore() {
   state.encoreTotal++;
   state.encore = state.encoreTotal;
@@ -1109,7 +1042,6 @@ function startEncore() {
   state.dailySong = key;
   state.songSeed = (seed ^ Math.imul(state.encore, 2654435761)) >>> 0;
   MOON_ORDER = songOrderFor(state.songSeed);
-  // Run progress + counters.
   state.questIndex = 0;
   state.shardsTaken.clear();
   state.moonTaken.clear();
@@ -1159,7 +1091,6 @@ function startEncore() {
   skyBucket = -1;
   state.timeShift = null;
   state.runStart = state.time;
-  // Overlays / view: never start a run frozen or blind.
   state.paused = false;
   state.helpOpen = false;
   state.mapOpen = false;
@@ -1171,7 +1102,6 @@ function startEncore() {
   }
   el.combo.classList.remove('show');
   el.prompt.classList.remove('show');
-  // Race, dialogue, one-shot objects, transient world effects.
   race.active = false;
   race.gateIndex = 0;
   race.elapsed = 0;
@@ -1191,7 +1121,6 @@ function startEncore() {
   honkCool = 0;
   dialSpin = 0;
   particles.length = 0;
-  // Player, rover and camera back to spawn defaults.
   player.pos = [SPAWN.x, groundHeight(SPAWN.x, SPAWN.z), SPAWN.z];
   player.velY = 0;
   player.heading = Math.PI;
@@ -1273,7 +1202,6 @@ function updatePlayer(dt) {
   if (!spaceHeld()) player.gliding = false;
 
   if (player.gliding) {
-    // Steering: A/D bank the wing, otherwise settle toward the camera.
     const turn = -axes.x * 1.15 * dt;
     player.heading += turn;
     if (axes.x === 0) {
@@ -1283,10 +1211,7 @@ function updatePlayer(dt) {
       );
       player.heading = angleDamp(player.heading, camHeading, 0.7, dt);
     }
-    // W dives for speed, S flares to climb on stored speed.
     const dive = axes.z;
-    // Round8 wind: a tailwind carries the glider, a headwind checks it.
-    // Gusts (spin the windmill) blow toward your current objective.
     const windAlign = Math.sin(player.heading) * Math.sin(state.wind.dir)
       + Math.cos(player.heading) * Math.cos(state.wind.dir);
     player.glideSpeed = clamp(player.glideSpeed + dive * 9 * dt
@@ -1294,7 +1219,6 @@ function updatePlayer(dt) {
       + windAlign * state.wind.strength * 3.4 * dt, 8, 32);
     let sink = -2.1 - Math.max(0, dive) * 3.4 + windAlign * state.wind.strength * 0.7;
     if (dive < 0 && player.glideSpeed > 16) sink += 3.4;
-    // Thermals: pale rings mark rising air.
     for (const th of THERMALS) {
       const d = dist2d(player.pos[0], player.pos[2], th.x, th.z);
       const baseY = groundHeight(th.x, th.z);
@@ -1319,14 +1243,12 @@ function updatePlayer(dt) {
     player.pos[2] += dir[1] * player.glideSpeed * dt;
     player.pos[1] += player.velY * dt;
     player.speed2d = player.glideSpeed;
-    // Wingtip wind trails: pale streamers shed while gliding.
     if (rng() < dt * 52) for (const s of [-2.3, 2.3]) spawnParticles(
       player.pos[0] + Math.cos(player.heading) * s, player.pos[1] + 2.1,
       player.pos[2] - Math.sin(player.heading) * s, 1, hex(0xeaf7ff),
       { speed: 0.25, up: 0.1, life: 0.9, gravity: 0, size: 0.66 });
     sound.setWind(clamp(player.glideSpeed / 30, 0.2, 1));
   } else {
-    // On foot: camera-relative movement with snappy ground smoothing.
     const fwd = forwardFromYawPitch(camera.yaw, 0);
     const right = [-fwd[2], fwd[0]];
     let mx = fwd[0] * axes.z + right[0] * axes.x;
@@ -1347,7 +1269,6 @@ function updatePlayer(dt) {
       player.pos[2] += dir[1] * player.speed2d * dt * (mLen > 0.01 || !player.grounded ? 1 : 0);
     }
 
-    // round3: toy impulse carries you through the air, bleeds off on ground
     if (player.impulseX || player.impulseZ) {
       player.pos[0] += player.impulseX * dt;
       player.pos[2] += player.impulseZ * dt;
@@ -1373,7 +1294,6 @@ function updatePlayer(dt) {
     sound.setWind(0.12);
   }
 
-  // Keep the traveller inside the valley bowl.
   const r = Math.hypot(player.pos[0], player.pos[2]);
   if (r > 235) {
     player.pos[0] *= 235 / r;
@@ -1408,7 +1328,6 @@ function updatePlayer(dt) {
   }
   void groundY;
 
-  // Run cycle + footsteps + squash recovery.
   if (player.grounded && player.speed2d > 0.6) {
     player.runPhase += dt * player.speed2d * 1.55;
     player.stepAcc += player.speed2d * dt;
@@ -1447,7 +1366,6 @@ function updateRover(dt) {
   }
   r.speed = clamp(r.speed, -9, maxSpeed + (r.turboTimer > 0 ? 9 : 0));
 
-  // Steering firms up with speed; drifting loosens the rear end.
   const steerTarget = -axes.x;
   r.steer = damp(r.steer, steerTarget, 8, dt);
   const speedRatio = clamp(Math.abs(r.speed) / 24, 0, 1);
@@ -1470,7 +1388,6 @@ function updateRover(dt) {
     }
   } else {
     if (r.drifting) {
-      // Release: cash the charge in for a mini-turbo.
       if (r.driftCharge >= 1.35) {
         r.turboTimer = 1.15;
         r.nitro = Math.min(1, r.nitro + 0.35);
@@ -1501,7 +1418,6 @@ function updateRover(dt) {
     r.speed *= 0.6;
   }
 
-  // Vertical: hug the ground, launch off crests, spring the suspension.
   const newGround = groundHeight(r.pos[0], r.pos[2]);
   if (r.grounded) {
     const climb = (newGround - r.pos[1]) / Math.max(dt, 1e-4);
@@ -1530,7 +1446,6 @@ function updateRover(dt) {
       r.velY = 0;
     }
   }
-  // Spring: suspVel += (-115*suspY - 13*suspVel) * dt
   r.suspVel += (-115 * r.suspY - 13 * r.suspVel) * dt;
   r.suspY = clamp(r.suspY + r.suspVel * dt, -0.34, 0.24);
   r.wheelSpin += (r.speed / 0.46) * dt;
@@ -1541,9 +1456,6 @@ function updateRover(dt) {
   camera.shake = Math.max(camera.shake, nitroOn ? 0.12 : 0);
 }
 
-// Round5: the activation instant — light pillar burst, expanding ring of
-// particles, screen flash, song-card pulse, FOV kick, sub-bass chord.
-// Scales with resonance level; boosted collects burst gold and wider.
 function activateResonance(x, y, z, boosted) {
   state.activation = { t: 0, level: state.resonance, boosted, x, y, z };
   state.activations++;
@@ -1571,10 +1483,6 @@ function activateResonance(x, y, z, boosted) {
   wakeHud();
 }
 
-// Round5 first 90 seconds: a guided objective chain over geography that
-// already exists — bounce pad 11 m from spawn, Elder 32 m, first star
-// shard 26 m, then nightfall + first moonshard. Guidance only: nothing
-// is locked, steps auto-skip if already done, and it retires at 90 s.
 const ONBOARD_STEPS = [
   { label: '① Bounce!', text: 'Run to the red bounce mushroom',
     x: 16, z: 60, done: () => state.padLaunches > 0 },
@@ -1640,12 +1548,6 @@ function updatePickupsAndQuests(dt) {
     }
   });
 
-  // Moonshards wake only after dark. Round3 anti-error resonance: the
-  // song order is always shown (song card + numbered pips + arrow), and
-  // touching a non-current shard does NOT collect it and does NOT break
-  // the chain — it hums "not yet", names the shard the song needs, and
-  // gently bounces you back. Only the attuned (glowing, pillared) shard
-  // collects, so the order is playable without reading instructions.
   const nightAmt = environmentAt(state.timeOfDay).night;
   if (nightAmt > 0.55) {
     const attuned = attunedMoonIndex();
@@ -1654,7 +1556,6 @@ function updatePickupsAndQuests(dt) {
       const sy = groundHeight(s.x, s.z) + s.lift;
       const d = Math.hypot(focus[0] - s.x, focusY - sy, focus[2] - s.z);
       if (i === attuned && d < 20 && d >= 2.7) {
-        // proximity reaction: pitch + particle stream quicken as you close in
         const level = clamp(1 - d / 20, 0, 1);
         if (rng() < dt * (2 + level * 14)) {
           sound.moonProximity(level);
@@ -1663,14 +1564,12 @@ function updatePickupsAndQuests(dt) {
         }
       }
       if (d < 2.7 && i !== attuned) {
-        // --- anti-error: wrong shard, chain stays safe ---
         if (state.time >= (wrongShardCool[i] || 0)) {
           wrongShardCool[i] = state.time + 2.6;
           state.wrongShardHits++;
           sound.wrongShard();
           spawnParticles(s.x, sy, s.z, 22, hex(0xf26d9d),
             { speed: 2.2, up: 1.6, life: 0.8, gravity: -1.5, size: 0.55 });
-          // gentle bounce-back away from the shard (foot or rover)
           const bx = focus[0] - s.x;
           const bz = focus[2] - s.z;
           const bl = Math.hypot(bx, bz) || 1;
@@ -1695,8 +1594,6 @@ function updatePickupsAndQuests(dt) {
         }
       } else if (d < 2.7 && i === attuned) {
         state.moonTaken.add(i);
-        // Round4 linkage: collecting inside a toy boost window doubles
-        // the resonance step and stretches the next chain window.
         const boosted = state.boostWindow > 0 || roverState.turboTimer > 0
           || player.padAir;
         if (boosted) state.boostedCollects++;
@@ -1746,7 +1643,6 @@ function updatePickupsAndQuests(dt) {
     }
   }
 
-  // Quest interaction prompt.
   const step = LANDMARKS[state.questIndex];
   let prompt = '';
   if (step) {
@@ -1758,7 +1654,6 @@ function updatePickupsAndQuests(dt) {
       prompt = 'Hop out (<b>R</b>) to interact';
     }
   }
-  // Elder Rowan's night task: offered/returned only after dark.
   if (!prompt && nightAmt > 0.55 && !roverState.active
       && dist2d(focus[0], focus[2], 2, 34) < 7.5) {
     if (state.nightTask === 0) {
@@ -1783,7 +1678,6 @@ function updatePickupsAndQuests(dt) {
       prompt = `☾ Moonshards ${state.moonTaken.size} / 8 — keep hunting`;
     }
   }
-  // Round3: shard-order prompt — readable at a glance, no instructions needed.
   if (!prompt && nightAmt > 0.55) {
     const attuned = attunedMoonIndex();
     if (attuned >= 0) {
@@ -1802,7 +1696,6 @@ function updatePickupsAndQuests(dt) {
       }
     }
   }
-  // Round2 micro-interactions (only when quest/night prompts are idle).
   if (!prompt && !roverState.active) {
     if (dialogue) {
       prompt = `<b>1</b> Ask for a hint &nbsp;·&nbsp; <b>2</b> Hear a story &nbsp;·&nbsp; walk away to leave`;
@@ -1840,15 +1733,8 @@ function updatePickupsAndQuests(dt) {
 }
 
 
-// ============================================================ round2 systems
-// Moon resonance + Moondial time control, living-world micro-interactions,
-// contextual HUD. All procedural, zero network, scatter totals unchanged.
 
-// --- moon resonance: shards wake in a sequence; the attuned one sings ---
 let MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5]; // activation sequence (indices); Encore/Daily reshuffle it
-// Round6 replayability: deterministic seeded song order. Daily Song seeds
-// from the local calendar date (same order all day on this device, offline);
-// each Encore run seeds from date+run number. No network, no save bloat.
 function songOrderFor(seed) {
   const order = [0, 1, 2, 3, 4, 5, 6, 7];
   let h = seed >>> 0 || 1;
@@ -1888,7 +1774,6 @@ function attunedMoonIndex() {
   for (const i of MOON_ORDER) if (!state.moonTaken.has(i)) return i;
   return -1;
 }
-// Round3: named, numbered song order so guidance can say exactly what is next.
 const MOON_NAMES = ['West Meadow', 'Mirror Lake Shore', 'Lighthouse Foot',
   'Mistwood Edge', 'Starspire Slope', 'Obsidian Approach',
   'South-West Highland', 'Emberfall Terrace'];
@@ -1907,7 +1792,6 @@ function dirArrow(tx, tz) {
   return arrows[Math.round(((ang / TAU) % 1 + 1) % 1 * 8) % 8];
 }
 
-// --- Moondials: turn time by hand at landmarks; moon phase advances ---
 const DIAL_STOPS = [
   { t: 0.33, label: 'Dawn' }, { t: 0.55, label: 'Noon' },
   { t: 0.78, label: 'Dusk' }, { t: 0.96, label: 'Night' },
@@ -1918,8 +1802,6 @@ const DIALS = [
 ];
 let dialSpin = 0;
 function turnMoondial(dial) {
-  // Round9: one turn at a time. Re-turning mid-shift used to stack
-  // day/moon-phase advances (and farm Bram's request counter).
   if (state.timeShift) {
     toast('☾ The Moondial is still turning — let time finish flowing.', 2.2, 0);
     return;
@@ -1946,7 +1828,6 @@ function turnMoondial(dial) {
   wakeHud();
 }
 
-// --- villagers: wander, face you, talk with choices ---
 function villagerMesh(robe, hat) {
   const t = new MeshBuilder();
   t.cone(0, 0, 0, 0.52, 1.55, 8, robe);
@@ -1984,9 +1865,6 @@ const VILLAGERS = [
     story: 'Bram: "I rang the lighthouse foghorn in the great fog of… eh, press E there yourself." +40' },
 ];
 let dialogue = null; // { villager, stage }
-// Round8 villager requests: each villager asks for one feat that ties
-// them into the song/toy systems. One active at a time (talking to
-// someone else switches it); completing pays +250 and a thank-you.
 const VILLAGER_REQUESTS = {
   'Mira the Baker': { kind: 'boosted', counter: () => state.boostedCollects,
     text: 'Collect a moonshard at boost speed — resonance doubles!',
@@ -2006,8 +1884,6 @@ function talkTo(v) {
   sound.dialogue();
   let line = `${v.name}: "${v.lines[v.talked % v.lines.length]}"`;
   const req = VILLAGER_REQUESTS[v.name];
-  // Round9: never offer a feat that can no longer happen (Mira's
-  // boosted collect once every moonshard already sings).
   const impossible = req && req.kind === 'boosted'
     && state.moonTaken.size >= MOONSHARDS.length;
   if (req && !impossible && !v.requestDone
@@ -2033,7 +1909,6 @@ function dialogueChoice(n) {
   wakeHud();
 }
 
-// --- environmental objects you can poke ---
 const CRATES = [
   { x: -6, z: 47, tilt: 0, vel: 0, cool: 0 }, { x: -4.8, z: 47.4, tilt: 0, vel: 0, cool: 0 },
   { x: 12, z: 33, tilt: 0, vel: 0, cool: 0 }, { x: 13.2, z: 33.6, tilt: 0, vel: 0, cool: 0 },
@@ -2073,9 +1948,6 @@ function pokeObject(id) {
   const focus = focusPos();
   if (id === 'windmill') {
     windmillBoost = 10; objectState.windmill++;
-    // Round8: spinning the sails looses a gust toward your objective —
-    // the attuned moonshard at night, else the quest landmark. Glide
-    // with it for free speed and a gentler sink.
     const att = attunedMoonIndex();
     const target = environmentAt(state.timeOfDay).night > 0.45 && att >= 0
       ? MOONSHARDS[att] : (LANDMARKS[state.questIndex] || { x: 0, z: 0 });
@@ -2117,13 +1989,11 @@ function pokeObject(id) {
   wakeHud();
 }
 
-// --- pass-by life: bird flock, shooting stars ---
 let flock = null;
 let flockTimer = 14;
 let starTimer = 9;
 let shootingStar = null;
 
-// --- contextual HUD: fade when nothing needs you ---
 let hudIdleTimer = 0;
 let lastRegion = '';
 function wakeHud() {
@@ -2131,7 +2001,6 @@ function wakeHud() {
   document.body.classList.remove('hud-idle');
 }
 
-// --- round8 mastery loop: route planning, requests, wind, style ---
 const STYLE_RANKS = ['D', 'C', 'B', 'A', 'S'];
 function stylePoints() {
   return state.combo * 2 + state.resonance * 2 + state.boostedCollects
@@ -2142,15 +2011,8 @@ function styleRank() {
   const tier = pts >= 16 ? 4 : pts >= 12 ? 3 : pts >= 8 ? 2 : pts >= 4 ? 1 : 0;
   return STYLE_RANKS[tier];
 }
-// The song route: while a resonance chain is alive, the valley plans
-// your line to the attuned shard through the toy with the smallest
-// detour. Use that toy and the chain stretches +6 s (Route Bonus,
-// once per moonshard) — toys become a planned route, not luck.
 function computeRoute(env) {
   const att = attunedMoonIndex();
-  // Round9 boundaries: no route planning during a race (the race card
-  // owns the screen; planning resumes if the chain survives), and no
-  // detour suggestion when the shard itself is already close.
   if (env.night <= 0.45 || state.resonance <= 0 || att < 0 || race.active
       || state.routeClaimedFor === att) { state.routeToy = null; return; }
   const focus = focusPos();
@@ -2160,7 +2022,6 @@ function computeRoute(env) {
   const candidates = [
     ...JUMP_PADS.map((t) => ({ ...t, type: 'pad', icon: '🍄', lift: 0 })),
     ...BOOST_STRIPS.map((t) => ({ ...t, type: 'strip', icon: '⚡', lift: 0 })),
-    // The rover cannot thread a glider ring: never route it through one.
     ...(roverState.active ? []
       : BOOST_RINGS.map((t) => ({ ...t, type: 'ring', icon: '◎' }))),
   ];
@@ -2176,9 +2037,6 @@ function computeRoute(env) {
       current = toy; currentDetour = detour;
     }
   }
-  // Stickiness: a route the player is already following must not jump
-  // to a marginally-better toy mid-approach (that read as the game
-  // moving the goalposts, and the followed toy paid no bonus).
   state.routeToy = current && currentDetour < 70
     && currentDetour <= bestDetour + 18 ? current : best;
 }
@@ -2204,12 +2062,7 @@ function routeBonusCheck(name) {
   wakeHud();
 }
 function updateMastery(dt, env) {
-  // Wind: a slow valley breeze that veers through the day; a windmill
-  // gust overrides it for 10 s, aimed at the current objective.
   {
-    // Round9 wind made visible: streaks always drift with the breeze
-    // (sparse, slow) and stream hard during a gust, so direction and
-    // strength read at a glance without opening the map.
     const gusting = state.wind.gust > 0;
     if (gusting) {
       state.wind.gust = Math.max(0, state.wind.gust - dt);
@@ -2233,14 +2086,11 @@ function updateMastery(dt, env) {
           vz: Math.cos(state.wind.dir) * speed });
     }
   }
-  // Villager request completion (counter-based, any order, no fail state).
   if (state.request) {
     const req = VILLAGER_REQUESTS[state.request.villager];
     if (req && req.kind === 'boosted'
         && state.moonTaken.size >= MOONSHARDS.length
         && req.counter() <= state.request.base) {
-      // The feat can no longer happen this run: retire the request
-      // gracefully instead of leaving a dead pill on screen forever.
       const v = VILLAGERS.find((x) => x.name === state.request.villager);
       if (v) v.requestDone = true;
       state.request = null;
@@ -2263,8 +2113,6 @@ function updateMastery(dt, env) {
     }
   }
   computeRoute(env);
-  // Style rank: combo + resonance + mastery feats. Tier-ups pay once
-  // per run (peak-tracked, so a fading combo cannot farm them).
   const pts = stylePoints();
   const tier = pts >= 16 ? 4 : pts >= 12 ? 3 : pts >= 8 ? 2 : pts >= 4 ? 1 : 0;
   state.styleTier = tier;
@@ -2273,8 +2121,6 @@ function updateMastery(dt, env) {
     const bonus = 100 * tier;
     state.score += bonus;
     sound.routeBonus();
-    // Restrained: pulse the rank in place; the toast is low-priority
-    // flavour and yields to any core message already on screen.
     if (el.styleRank) {
       el.styleRank.classList.remove('bump');
       void el.styleRank.offsetWidth;
@@ -2285,10 +2131,8 @@ function updateMastery(dt, env) {
   }
 }
 
-// --- round2 per-frame update ---
 function updateRound2(dt, env) {
   updateMastery(dt, env);
-  // Moondial time shift: smooth, visible flow of the sky.
   if (state.timeShift) {
     const sh = state.timeShift;
     sh.t += dt;
@@ -2307,8 +2151,6 @@ function updateRound2(dt, env) {
     if (state.resonanceTimer <= 0) state.resonance = 0;
   }
   state.boostWindow = Math.max(0, state.boostWindow - dt);
-  // Round4: bounce apex resonance — reaching height on a pad launch at
-  // night rings the attuned shard and extends the chain.
   if (player.padAir && state.apexArmed && !player.grounded) {
     const height = player.pos[1] - groundHeight(player.pos[0], player.pos[2]);
     if (height > 2.6) { // pad arc only (apex ~6.9 m, power 17, g 21); jumps alone (~1.8 m) never reach it
@@ -2331,7 +2173,6 @@ function updateRound2(dt, env) {
     }
   }
 
-  // Villagers stroll their routes; pause and face you when close.
   const focus = focusPos();
   for (const v of VILLAGERS) {
     const d = dist2d(focus[0], focus[2], v.pos[0], v.pos[2]);
@@ -2357,7 +2198,6 @@ function updateRound2(dt, env) {
     v.pos[1] = groundHeight(v.pos[0], v.pos[2]);
   }
 
-  // Crates topple when bumped (on foot or by rover), then right themselves.
   for (const c of CRATES) {
     c.cool = Math.max(0, c.cool - dt);
     const d = dist2d(focus[0], focus[2], c.x, c.z);
@@ -2373,7 +2213,6 @@ function updateRound2(dt, env) {
     c.tilt = clamp(c.tilt + c.vel * dt, -0.5, 0.9);
   }
 
-  // Bird flock crosses the valley now and then (daytime).
   flockTimer -= dt;
   if (!flock && flockTimer <= 0 && env.night < 0.4) {
     flock = { x: -240, y: 52 + rng() * 18, z: -60 + rng() * 120, vx: 17 };
@@ -2383,7 +2222,6 @@ function updateRound2(dt, env) {
     flock.x += flock.vx * dt;
     if (flock.x > 250) flock = null;
   }
-  // Shooting stars at night.
   starTimer -= dt;
   if (!shootingStar && starTimer <= 0 && env.night > 0.6) {
     shootingStar = { t: 0, x: (rng() - 0.5) * 300, y: 130 + rng() * 60, z: -180 - rng() * 80 };
@@ -2395,7 +2233,6 @@ function updateRound2(dt, env) {
     if (shootingStar.t > 1.1) shootingStar = null;
   }
 
-  // Contextual HUD idle fade (never during race / prompt / toast / dialogue).
   hudIdleTimer += dt;
   const region = placeNameAt(focus[0], focus[2]);
   if (region !== lastRegion) { lastRegion = region; wakeHud(); }
@@ -2405,10 +2242,8 @@ function updateRound2(dt, env) {
   else if (hudIdleTimer > 7) document.body.classList.add('hud-idle');
 }
 
-// --- round2 rendering ---
 function drawRound2(env) {
   const focus = focusPos();
-  // Moondials with rotating arm (arm angle = time of day; spins on turn).
   for (const dial of DIALS) {
     const gy = groundHeight(dial.x, dial.z);
     renderer.draw(dialGl, composeMatrix([dial.x, gy, dial.z], 0.4, 0, 0));
@@ -2416,22 +2251,17 @@ function drawRound2(env) {
     renderer.draw(dialArmGl, composeMatrix([dial.x, gy + 1.55, dial.z], armYaw, 0, 0));
     drawShadow(dial.x, dial.z, 2.1, 0);
   }
-  // Villagers.
   for (const v of VILLAGERS) {
     const bob = Math.abs(Math.sin(state.time * 5 + v.pos[0])) * 0.05;
     renderer.draw(v.mesh, composeMatrix([v.pos[0], v.pos[1] + bob, v.pos[2]], v.heading, 0, 0));
     drawShadow(v.pos[0], v.pos[2], 0.8, 0);
   }
-  // Round8 markers: gold diamond over the suggested route toy and over
-  // the villager whose request is active (reused mesh, only when live).
   if (state.routeToy) {
     const t = state.routeToy;
     const ty = groundHeight(t.x, t.z) + (t.lift || 0) + (t.type === 'ring' ? 5.2 : 4.6)
       + Math.sin(state.time * 3) * 0.4;
     renderer.draw(markerGl, composeMatrix([t.x, ty, t.z], state.time * 2.2, 0, 0, 0.85),
       { alpha: 0.95, unlit: true });
-    // Pulsing ground ring: "go here" reads even when the diamond is
-    // off-screen or hidden behind the toy itself.
     const ringR = 3.4 + Math.sin(state.time * 3.4) * 0.6;
     renderer.draw(markerGl, composeMatrix(
       [t.x, groundHeight(t.x, t.z) + 0.35, t.z], state.time * 1.6, 0, 0,
@@ -2446,12 +2276,10 @@ function drawRound2(env) {
         state.time * 1.8, 0, 0, 0.55), { alpha: 0.95, unlit: true });
     }
   }
-  // Crates (tilt around base edge feel via pitch).
   for (const c of CRATES) {
     renderer.draw(crateGl, composeMatrix(
       [c.x, groundHeight(c.x, c.z), c.z], c.x * 1.7, c.tilt, 0));
   }
-  // Attuned moonshard: bigger pulse + light pillar so the sequence reads.
   if (env.night > 0.4) {
     const ai = attunedMoonIndex();
     if (ai >= 0) {
@@ -2462,7 +2290,6 @@ function drawRound2(env) {
         { alpha: clamp((env.night - 0.4) / 0.3, 0, 1) });
       renderer.draw(beamGl, composeMatrix([s.x, sy - 1, s.z], 0, Math.PI, 0, [0.16, 0.5, 0.16]),
         { alpha: 0.13 * env.night, unlit: true, doubleSide: true });
-      // pulsing ground ring + orbiting note motes mark the target up close
       const ringR = 3.1 + Math.sin(state.time * 3.2) * 0.55;
       renderer.draw(markerGl, composeMatrix([s.x, groundHeight(s.x, s.z) + 0.35, s.z],
         state.time * 1.4, 0, 0, [ringR / 1.85, 0.22, ringR / 1.85]),
@@ -2473,7 +2300,6 @@ function drawRound2(env) {
           hex(0x7fe3e0), { speed: 0.3, up: 1.7, life: 1, gravity: 0.6, size: 0.5 });
       }
     }
-    // Aurora ribbons once 4+ moonshards sing (environmental change).
     if (state.moonTaken.size >= 4) {
       const pts = new Float32Array(90 * 8);
       for (let i = 0; i < 90; i++) {
@@ -2489,7 +2315,6 @@ function drawRound2(env) {
       renderer.drawPoints(pts);
     }
   }
-  // Bird flock as a V of dark points.
   if (flock) {
     const pts = new Float32Array(13 * 8);
     for (let i = 0; i < 13; i++) {
@@ -2503,7 +2328,6 @@ function drawRound2(env) {
     }
     renderer.drawPoints(pts);
   }
-  // Shooting star streak.
   if (shootingStar) {
     const pts = new Float32Array(16 * 8);
     for (let i = 0; i < 16; i++) {
@@ -2521,11 +2345,6 @@ function drawRound2(env) {
 }
 
 
-// ============================================================ round3 toys
-// Spatial physics toys: bounce mushrooms (jump pads), road boost strips
-// and glider boost rings. Real impulses shared by foot / glider / rover,
-// placed on routes to landmarks, shards and the terrace. Same analytic
-// heightfield for placement, so collision and camera stay consistent.
 const PAD_MESH = (() => {
   const t = new MeshBuilder();
   t.ring(0, 0.12, 0, 1.7, 2.35, 22, hex(0x2e8c8c), 0.75);
@@ -2540,7 +2359,6 @@ const STRIP_MESH = (() => {
   t.box(0, 0.09, 0, 3.4, 0.18, 6.4, hex(0x2c3a4a), 0.15);
   for (let i = 0; i < 3; i++) {
     const z = -2 + i * 2;
-    // chevrons pointing +z (strip forward)
     const a = new MeshBuilder(); a.box(0, 0, 0, 0.55, 0.14, 1.7, PALETTE.gold, 0.95);
     t.place(a, [-0.72, 0.24, z], 0.62);
     const b = new MeshBuilder(); b.box(0, 0, 0, 0.55, 0.14, 1.7, PALETTE.gold, 0.95);
@@ -2560,7 +2378,6 @@ const RING_MESH = (() => {
   t.octahedron(0, 3.9, 0, 0.5, 1.7, PALETTE.gold, 1.1);
   return t.build(gl);
 })();
-// dir = launch heading (radians, atan2(dx,dz) convention); power = velY
 const JUMP_PADS = [
   { x: 16, z: 60, dir: Math.atan2(-14, -22), power: 17, name: 'Village Bounce' },
   { x: -29, z: 25, dir: Math.atan2(-11, -16), power: 18, name: 'Windmill Bounce' },
@@ -2599,7 +2416,6 @@ function launchFromPad(pad) {
     { speed: 5, up: 0.8, life: 0.6, gravity: -1, size: 0.55 });
   sound.padBounce(pad.power >= 19);
   camera.shake = Math.max(camera.shake, 0.3);
-  // Round4 linkage: a bounce opens the boost window and arms apex resonance.
   state.boostWindow = Math.max(state.boostWindow, 5);
   state.apexArmed = true;
   if (roverState.active) {
@@ -2645,7 +2461,6 @@ function updateToys(dt) {
     strip.flash = Math.max(0, strip.flash - dt * 2.4);
     if (strip.cool > 0) continue;
     const gy = groundHeight(strip.x, strip.z);
-    // local coords: along / across the strip
     const dx = focus[0] - strip.x;
     const dz = focus[2] - strip.z;
     const along = dx * Math.sin(strip.dir) + dz * Math.cos(strip.dir);
@@ -2690,7 +2505,6 @@ function updateToys(dt) {
       ring.flash = 1;
       state.ringHits++;
       state.boostWindow = Math.max(state.boostWindow, 5);
-      // Round4 linkage: threading a ring stretches a live resonance chain.
       if (state.resonance > 0) {
         state.ringExtensions++;
         state.resonanceTimer += 12;
@@ -2744,7 +2558,6 @@ function drawToys(env) {
 }
 
 
-// --------------------------------------------------------------------- camera
 
 function updateCamera(dt) {
   const focus = focusPos();
@@ -2752,7 +2565,6 @@ function updateCamera(dt) {
   const target = [focus[0], targetY, focus[2]];
 
   if (roverState.active && !state.aerial) {
-    // Chase cam settles behind the rover unless the player is steering it.
     if (!dragging && document.pointerLockElement !== canvas) {
       const behind = roverState.heading + Math.PI;
       camera.yaw = angleDamp(camera.yaw, behind, 1.1, dt);
@@ -2770,7 +2582,6 @@ function updateCamera(dt) {
     target[1] - fwd[1] * dist,
     target[2] - fwd[2] * dist,
   ];
-  // Terrain clamp: never let the camera sink into a hillside.
   for (let i = 1; i <= 6; i++) {
     const t = i / 6;
     const px = lerp(target[0], eye[0], t);
@@ -2802,7 +2613,6 @@ function updateCamera(dt) {
   camera.fov = damp(camera.fov, 1.02 + speedBoost + fovKick, 7, dt);
 }
 
-// --------------------------------------------------------------------- render
 
 function drawShadow(x, z, radius, heightAbove) {
   const gy = groundHeight(x, z);
@@ -2902,7 +2712,6 @@ function render(env) {
   const cam = camera.pos;
   renderer.beginFrame(env, cam, camera.yaw, camera.viewPitch ?? camera.pitch, camera.fov);
 
-  // Sky dome first (fog muted so the gradient survives).
   const bucket = Math.round(state.timeOfDay * 60);
   if (bucket !== skyBucket) {
     skyBucket = bucket;
@@ -2915,7 +2724,6 @@ function render(env) {
   env.fogDensity = savedFog;
   renderer.env = env;
 
-  // Sun and moon discs ride far away, billboarded toward the camera.
   const sunPos = [
     cam[0] + env.sunDir[0] * 640,
     cam[1] + env.sunDir[1] * 640,
@@ -2938,7 +2746,6 @@ function render(env) {
         camera.yaw + Math.PI, -camera.pitch, 0, 13),
         { unlit: true, doubleSide: true, alpha: env.night * 0.92 });
     }
-    // Stars.
     const starPts = new Float32Array(starDirs.length * 8);
     starDirs.forEach((d, i) => {
       const o = i * 8;
@@ -2956,14 +2763,12 @@ function render(env) {
 
   renderer.draw(staticMesh, composeMatrix([0, 0, 0], 0, 0, 0));
 
-  // Clouds drift overhead, tinted by the hour through the lighting model.
   for (const cloud of clouds) {
     renderer.draw(cloud.mesh,
       composeMatrix([cloud.x, cloud.y, cloud.z], 0, 0, 0, cloud.scale),
       { alpha: 0.92 });
   }
 
-  // Windmill blades turn lazily; faster when a thermal is near.
   const millBase = [-40, groundHeight(-40, 12), 12];
   const bladeCentre = [
     millBase[0] + Math.sin(0.7) * 2.15,
@@ -2973,13 +2778,11 @@ function render(env) {
   renderer.draw(bladesGl,
     composeMatrix(bladeCentre, 0.7, 0, state.time * (0.55 + windmillBoost * 0.85)));
 
-  // Mirror Crystal spins above its isle.
   const crystalY = LAKE.waterY + 3.1 + Math.sin(state.time * 0.9) * 0.35;
   renderer.draw(crystalGl,
     composeMatrix([LAKE.x, crystalY, LAKE.z], state.time * 0.45, 0, 0));
   drawShadow(LAKE.x, LAKE.z, 2.4, 3);
 
-  // Elder Rowan waits under the oak, bobbing gently.
   const elderY = groundHeight(2, 34);
   renderer.draw(elderGl, composeMatrix(
     [2, elderY + Math.sin(state.time * 1.6) * 0.05, 34],
@@ -2987,8 +2790,6 @@ function render(env) {
   ));
   drawShadow(2, 34, 0.9, 0);
 
-  // Quest marker over the current objective (onboarding target wins in
-  // the first 90 s so a new player always has one clear thing to chase).
   const obT = onboardTarget();
   const step = obT || LANDMARKS[state.questIndex];
   if (step) {
@@ -2997,14 +2798,12 @@ function render(env) {
       { alpha: 0.95 });
   }
 
-  // Star shards.
   SHARDS.forEach((s, i) => {
     if (state.shardsTaken.has(i)) return;
     const sy = groundHeight(s.x, s.z) + s.lift + Math.sin(state.time * 2 + i * 1.7) * 0.22;
     renderer.draw(shardGl, composeMatrix([s.x, sy, s.z], state.time * 2.2 + i, 0, 0));
   });
 
-  // Grand Prix gates (only while racing, plus a ghost of gate 1 otherwise).
   if (race.active) {
     GATES.forEach((g, i) => {
       const gy = groundHeight(g.x, g.z);
@@ -3016,7 +2815,6 @@ function render(env) {
     });
   }
 
-  // Hot-air balloons on slow circuits.
   for (const b of balloons) {
     const a = state.time * b.speed + b.phase;
     const bx = b.cx + Math.cos(a) * b.r;
@@ -3026,9 +2824,6 @@ function render(env) {
     drawShadow(bx, bz, 3.2, by - groundHeight(bx, bz));
   }
 
-  // Moonshards glow after dark. Round3: non-current shards sit small and
-  // dim (sleeping), only the attuned one is big and bright — order reads
-  // from across the valley, not just from the pillar.
   if (env.night > 0.4) {
     const attuned = attunedMoonIndex();
     MOONSHARDS.forEach((s, i) => {
@@ -3041,8 +2836,6 @@ function render(env) {
     });
   }
 
-  // Lighthouse beam after dark: it leans toward the nearest sleeping
-  // moonshard (guidance), sweeping slowly once all are gathered.
   if (env.night > 0.3) {
     const lampY = Math.max(groundHeight(-98, -96), 1.2) + 16.4;
     let beamYaw = state.time * 0.32;
@@ -3075,7 +2868,6 @@ function render(env) {
   renderer.drawPoints(particleBuffer());
 }
 
-// ------------------------------------------------------------------------ HUD
 
 let hudTimer = 0;
 function updateHud(dt, env) {
@@ -3111,23 +2903,17 @@ function updateHud(dt, env) {
   const mins = Math.floor((state.timeOfDay * 24 - hours) * 60);
   const windCard = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'][
     Math.round(((state.wind.dir / TAU) % 1 + 1) % 1 * 8) % 8];
-  // Wind reads relative to where you are looking: ↑ = blowing away
-  // from you (tailwind if you glide that way), ↓ = into your face.
   const windArrow = dirArrow(
     focus[0] + Math.sin(state.wind.dir) * 10,
     focus[2] + Math.cos(state.wind.dir) * 10);
   el.clock.textContent = `${phaseName(state.timeOfDay)} ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')} · Day ${state.day} · ${windCard} ${windArrow}` +
     (state.wind.gust > 0 ? ` GUST ${Math.ceil(state.wind.gust)}s` : '');
   if (el.styleRank) el.styleRank.textContent = styleRank();
-  // Style row appears once it means something (rank C or any mastery
-  // feat); at spawn the stats card stays four calm rows.
   if (el.styleRow) el.styleRow.style.display =
     state.stylePeak > 0 || state.requestsDone > 0 || state.routeBonuses > 0
       ? '' : 'none';
   document.body.classList.toggle('racing', race.active);
   if (el.requestPill) {
-    // Contextual: the pill yields the screen during a race or while
-    // an overlay owns it; the request itself stays live underneath.
     const pillLive = state.request && !race.active && !state.paused
       && !state.helpOpen && !state.mapOpen;
     el.requestPill.style.display = pillLive ? 'block' : 'none';
@@ -3162,7 +2948,6 @@ function updateHud(dt, env) {
     el.questDist.textContent = race.best ? `Grand Prix best ${formatTime(race.best)}` : 'G — Grand Prix time trial';
   }
 
-  // Compass strip slides with the camera bearing.
   const fwd = forwardFromYawPitch(camera.yaw, 0);
   const bearing = (Math.atan2(fwd[0], -fwd[2]) * 180) / Math.PI;
   const pxPerDeg = 48 / 45;
@@ -3186,7 +2971,6 @@ function updateHud(dt, env) {
       : player.gliding ? 'GLIDING' : '';
   }
 
-  // Round3 song guide: order pips, next target + distance + arrow, chain bar.
   const attuned = attunedMoonIndex();
   const showSong = env.night > 0.45 && attuned >= 0;
   el.songCard.classList.toggle('show', showSong);
@@ -3234,14 +3018,12 @@ function updateHud(dt, env) {
   }
 }
 
-// ----------------------------------------------------------------------- loop
 
 function ambientWorld(dt, env) {
   for (const cloud of clouds) {
     cloud.x += cloud.drift * dt;
     if (cloud.x > 300) cloud.x = -300;
   }
-  // Thermal motes rise inside each column so the lift is readable.
   for (const th of THERMALS) {
     if (rng() < dt * 7 * PERF_TIERS[state.perfTier].ambient) {
       const a = rng() * TAU;
@@ -3254,8 +3036,6 @@ function ambientWorld(dt, env) {
       );
     }
   }
-  // Fireflies around the village and Mistwood at night, plus a halo of
-  // motes around each sleeping moonshard so they read from a distance.
   if (env.night > 0.45) {
     for (let i = 0; i < MOONSHARDS.length; i++) {
       if (state.moonTaken.has(i) || rng() >= dt * 5) continue;
@@ -3278,7 +3058,6 @@ function ambientWorld(dt, env) {
       1, hex(0xffe98a), { speed: 0.5, up: 0.25, life: 2.8, gravity: 0.12, size: 0.42 },
     );
   }
-  // Chimney smoke drifting from village roofs.
   if (rng() < dt * 6) {
     const spots = [[-11, 30], [11, 29], [-8, 52], [14, 41], [6, 24]];
     const [hx, hz] = spots[Math.floor(rng() * spots.length)];
@@ -3337,9 +3116,6 @@ function frame(stamp) {
 }
 requestAnimationFrame(frame);
 
-// Read-only performance diagnostics for players/judges (P card shows the
-// same numbers). Deliberately no state references and no mutators:
-// nothing here can move the player, complete quests or change settings.
 window.__dawnwind = Object.freeze({
   perfReport: () => perfReport(),
 });

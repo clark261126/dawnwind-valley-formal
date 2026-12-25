@@ -1,7 +1,3 @@
-// Dawnwind Valley — tiny WebGL1 renderer + procedural mesh builder.
-// Everything in the valley is flat-shaded triangles with per-vertex colour;
-// the fourth colour channel carries an emissive ("glow") amount so windows,
-// crystals and beacons can shine through the night without a second pass.
 
 import {
   composeMatrix,
@@ -15,16 +11,12 @@ import {
 
 const GRADE_GLSL = `
 vec3 gradeColor(vec3 col, float nightAmt) {
-  // Soft C1 highlight roll-off above 0.75 so sunlit snow, gold and sky glow stay creamy
   vec3 over = max(col - 0.75, 0.0);
   col = min(col, 0.75) + over / (1.0 + over * 2.5);
-  // Subtle S-curve micro-contrast
   vec3 sc = col * col * (3.0 - 2.0 * col);
   col = mix(col, sc, 0.12);
-  // Subtle saturation lift
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(luma), col, mix(1.06, 1.12, nightAmt));
-  // Subtle warm-highlight / cool-shadow split tone
   vec3 warmHi = vec3(0.016, 0.006, -0.012) * luma * (1.0 - nightAmt * 0.85);
   vec3 coolLo = vec3(-0.008, 0.001, 0.014) * (1.0 - luma);
   return clamp(col + warmHi + coolLo, 0.0, 1.0);
@@ -48,7 +40,6 @@ void main() {
   vLocal = aPos;
   vNormal = normalize(mat3(uModel) * aNormal);
   vColor = aColor;
-  // Broad, soft sunlit dappling across valley hills & meadows (computed per-vertex)
   float c1 = sin(world.x * 0.032 + world.z * 0.019 + 0.7);
   float c2 = cos(world.x * 0.017 - world.z * 0.029 + 1.4);
   float belowClouds = smoothstep(78.0, 42.0, world.y);
@@ -87,7 +78,6 @@ void main() {
 
   if (uUnlit > 0.5) {
     col = vColor.rgb;
-    // Soft feathered radial falloff for ground contact shadow discs
     if (uAlpha < 0.8 && vColor.a < 0.05) {
       float r = length(vLocal);
       outAlpha *= smoothstep(1.0, 0.12, r) * 1.15;
@@ -99,12 +89,10 @@ void main() {
     float ndotl = dot(n, uSunDir);
     float sunVis = smoothstep(-0.22, 0.10, uSunElev);
 
-    // Richer warm directional lighting with crisp low-poly facet response
     float sunWrap = clamp((ndotl + 0.24) / 1.24, 0.0, 1.0);
     float sunKey = sunWrap * (0.55 + 0.45 * sunWrap) * vCloudShade;
     vec3 warmSun = uSunColor * mix(vec3(1.38, 1.22, 1.02), vec3(1.0), uNight);
 
-    // Hemisphere ambient + soft crevice/shadow-side AO
     float hemi = n.y * 0.5 + 0.5;
     float ao = mix(0.66, 1.0, smoothstep(-0.45, 0.75, n.y));
     float backAO = mix(0.84, 1.0, smoothstep(-0.55, 0.35, ndotl));
@@ -112,15 +100,12 @@ void main() {
     vec3 gndAmb = uGroundAmbient * vec3(1.02, 0.96, 0.88);
     vec3 ambient = mix(gndAmb, skyAmb, hemi) * ao * backAO;
 
-    // Gentle warm ground/horizon bounce on shadowed sides
     float bounce = max(-ndotl, 0.0) * 0.14 * sunVis;
     ambient += (gndAmb * 0.7 + uFogColor * 0.2) * bounce;
 
-    // Cool silver moonlight key at night so landforms retain sculpted facets
     float moonDiff = max(dot(n, uMoonDir), 0.0) * uNight;
     vec3 moonLight = vec3(0.34, 0.42, 0.60) * moonDiff;
 
-    // Subtle rim light + soft sunlit specular (enhanced on flat blue water)
     vec3 vToCam = -viewDir;
     float ndotv = max(dot(n, vToCam), 0.0);
     float fres = 1.0 - ndotv;
@@ -140,12 +125,10 @@ void main() {
     lit += warmSun * spec;
     lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.5, 0.45), isWater * fres3 * 0.38);
 
-    // Emissive channel (windows, lanterns, crystals, beacons, shards)
     lit += vColor.rgb * vColor.a * (0.22 + 1.65 * uNight);
     col = lit;
   }
 
-  // Distance fog with valley-height weighting + directional horizon sun-scattering
   float d = viewDist * uFogDensity;
   float hAtten = mix(1.06, 0.68, clamp((vWorld.y - 4.0) * 0.015, 0.0, 1.0));
   float farBoost = smoothstep(150.0, 340.0, viewDist) * 0.48;
@@ -200,13 +183,11 @@ void main() {
   vec3 dir = normalize(vWorld - uCamPos);
   float h = clamp(dir.y, 0.0, 1.0);
 
-  // Smooth per-pixel sky gradient from horizon (uFogColor) to deep zenith
   vec3 topCol = mix(vFallbackCol, uSkyTop, uHasSkyTop);
   vec3 zenithCol = topCol * mix(vec3(0.76, 0.86, 1.06), vec3(0.82, 0.88, 1.02), uNight);
   vec3 sky = mix(uFogColor, topCol, sqrt(h));
   sky = mix(sky, zenithCol, h * h * 0.55);
 
-  // Atmospheric horizon glow band + directional sun scattering
   float horizonBand = exp(-abs(dir.y) * 8.5);
   float sunVis = smoothstep(-0.24, 0.12, uSunElev);
   float lowSun = smoothstep(-0.22, 0.12, uSunElev) * (1.0 - smoothstep(0.18, 0.72, uSunElev));
@@ -221,13 +202,10 @@ void main() {
   float s64 = s32 * s32;
   float s128 = s64 * s64;
 
-  // Horizon scatter matches distant fog tint for a seamless horizon join
   sky += sunTint * (s4 * 0.30 * horizonBand + s4 * 0.12) * sunVis;
   sky += sunTint * horizonBand * (0.12 + 0.28 * s2) * lowSun;
-  // Sun aureole and warm corona
   sky += (uSunColor * 1.45 + vec3(0.28, 0.22, 0.12)) * (s32 * 0.42 + s128 * 0.85) * smoothstep(-0.14, 0.08, uSunElev);
 
-  // Subtle moonlight halo at night
   if (uNight > 0.05) {
     float moonDot = max(dot(dir, uMoonDir), 0.0);
     float m2 = moonDot * moonDot;
@@ -236,7 +214,6 @@ void main() {
     sky += vec3(0.22, 0.30, 0.48) * (m8 * 0.18 + m32 * 0.45) * uNight;
   }
 
-  // Below horizon softens gently into misty haze
   sky = mix(sky, uFogColor * 0.78, smoothstep(0.0, -0.25, dir.y));
 
   gl_FragColor = vec4(gradeColor(sky, uNight), 1.0);
@@ -303,10 +280,7 @@ function linkProgram(gl, vertSrc, fragSrc) {
   return { prog, uniforms, attribs };
 }
 
-// ---------------------------------------------------------------- mesh build
 
-// Accumulates transformed primitives into flat arrays. Faces are emitted with
-// a computed flat normal, which is what gives the valley its low-poly facets.
 export class MeshBuilder {
   constructor() {
     this.pos = [];
@@ -344,7 +318,6 @@ export class MeshBuilder {
     this.tri(a, c, d, color, glow);
   }
 
-  // Merge another builder under a transform — the workhorse for props.
   add(other, matrix) {
     const p = other.pos;
     const n = other.nor;
@@ -371,19 +344,15 @@ export class MeshBuilder {
     const y1 = cy + sy / 2;
     const z0 = cz - sz / 2;
     const z1 = cz + sz / 2;
-    // top, bottom
     this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], color, glow);
     this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], color, glow);
-    // north (-z), south (+z)
     this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], color, glow);
     this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], color, glow);
-    // west (-x), east (+x)
     this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], color, glow);
     this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], color, glow);
     return this;
   }
 
-  // Gabled roof prism: ridge runs along z, base centred at (cx, cy, cz).
   roof(cx, cy, cz, sx, sy, sz, color, glow = 0) {
     const x0 = cx - sx / 2;
     const x1 = cx + sx / 2;
@@ -468,7 +437,6 @@ export class MeshBuilder {
     return this;
   }
 
-  // Flat ring lying in the XZ plane (thermal hoops, gate markers, shadows).
   ring(cx, cy, cz, rInner, rOuter, segments, color, glow = 0) {
     for (let i = 0; i < segments; i++) {
       const a0 = (i / segments) * Math.PI * 2;
@@ -513,7 +481,6 @@ export class MeshBuilder {
   }
 }
 
-// ------------------------------------------------------------------- renderer
 
 export class Renderer {
   constructor(canvas) {
@@ -536,9 +503,6 @@ export class Renderer {
     this._lastFogDensity = -1;
     this._lastCull = null;
     this._derived = null;
-    // Round4: per-frame workload counters + honest GPU identification,
-    // so FPS can be calibrated against actual draw cost and software
-    // rendering (headless SwiftShader etc.) is labelled, not misleading.
     this.drawCalls = 0;
     this.triangles = 0;
     this._lastDrawCalls = 0;
@@ -556,10 +520,6 @@ export class Renderer {
   }
 
   resize() {
-    // round3: performance tiers cap the pixel ratio (High 1.75 /
-    // Balanced 1.25 / Performance 1.0) — set from main.js.
-    // Round4: renderScale makes tiers bite even on DPR-1 displays
-    // (Balanced 0.85x, Performance 0.7x internal resolution).
     const dpr = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap || 1.75)
       * (this.renderScale || 1);
     const w = Math.floor(this.canvas.clientWidth * dpr);
@@ -611,7 +571,6 @@ export class Renderer {
     return { elevation, night, moonDir, skyTop, hasSkyTop };
   }
 
-  // env: { sunDir, sunColor, skyAmbient, groundAmbient, fogColor, fogDensity }
   stats() {
     return { drawCalls: this._lastDrawCalls, triangles: this._lastTriangles,
       pixels: this.canvas.width * this.canvas.height,
@@ -736,7 +695,6 @@ export class Renderer {
     }
   }
 
-  // particles: flat array of [x,y,z, r,g,b,a, size] per point.
   drawPoints(particles) {
     if (!particles.length) return;
     const gl = this.gl;

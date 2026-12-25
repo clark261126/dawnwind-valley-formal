@@ -1,7 +1,3 @@
-// Dawnwind Valley — world generation.
-// One analytic heightfield drives terrain mesh, collision, camera clamping
-// and prop placement, so what you see is exactly what you stand on.
-// The whole static valley is merged into a single vertex-coloured mesh.
 
 import { MeshBuilder } from './gl.js';
 import {
@@ -18,7 +14,6 @@ import {
   dist2d,
 } from './math.js';
 
-// ------------------------------------------------------------------- palette
 
 export const PALETTE = {
   grassLow: hex(0x527f46), grassHigh: hex(0x63964c), grassWarm: hex(0x8aa254), grassDry: hex(0xbdb45c),
@@ -33,7 +28,6 @@ export const PALETTE = {
   white: hex(0xffffff),
 };
 
-// ------------------------------------------------------------------ geography
 
 export const WATER_Y = 0.4;
 export const LAKE = { x: -74, z: -14, waterY: 2.1, radius: 27 };
@@ -54,7 +48,6 @@ export const THERMALS = [
   { x: -52, z: -34, radius: 7, top: 44 },
   { x: 62, z: -38, radius: 7, top: 52 },
   { x: 16, z: -96, radius: 8, top: 58 },
-  // --- round1 terrain expansion: Emberfall Terrace thermal ---
   { x: 92, z: 44, radius: 7, top: 50 },
 ];
 
@@ -69,7 +62,6 @@ export const GATES = [
   { x: 40, z: 18 },
 ];
 
-// Star shard spots: some on foot, some begging for the glider or the rover.
 export const SHARDS = [
   { x: -12, z: 48, lift: 1.6 },
   { x: -36, z: 16, lift: 3.2 },
@@ -85,9 +77,6 @@ export const SHARDS = [
   { x: 18, z: 96, lift: 2.6 },
 ];
 
-// Moonshards: night-only collectibles. They sleep (invisible, uncollectible)
-// by day and wake after dark, ringed by fireflies. One sits on the new
-// Emberfall Terrace (see terrain expansion below).
 export const MOONSHARDS = [
   { x: -34, z: 44, lift: 2.0 },   // west meadow, first easy find
   { x: LAKE.x + 14, z: LAKE.z + 16, lift: 2.4 }, // Mirror Lake shore
@@ -105,7 +94,6 @@ const PATHS = [
   [[0, 44], [30, 52], [56, 58], [66, 60]],
   [[0, 26], [-8, -18], [-14, -58], [-6, -92], [16, -110], [30, -114]],
   [[0, 52], [4, 78], [14, 96]],
-  // --- round1 terrain expansion: switchback route Mistwood -> Emberfall Terrace ---
   [[66, 60], [78, 52], [88, 60], [96, 54], [104, 64]],
 ];
 
@@ -119,7 +107,6 @@ export function groundHeight(x, z) {
   h += fbm(x * 0.011, z * 0.011, 3) * 8.5;
   h += fbm(x * 0.045 + 9, z * 0.045 - 4, 2) * 1.6;
 
-  // Named hills and peaks.
   h += gauss(x, z, 128, -128, 58, 72); // snow peak, north-east
   h += gauss(x, z, -138, -96, 52, 34); // western headland
   h += gauss(x, z, 78, -56, 40, 17); // Starspire hill
@@ -129,32 +116,25 @@ export function groundHeight(x, z) {
   h += gauss(x, z, 104, 66, 44, 20); // south-east highland
   h += gauss(x, z, -104, 78, 46, 18); // south-west highland
 
-  // Mountain rim so the valley reads as a bowl from anywhere.
   const r = Math.hypot(x, z + 6);
   const rim = smoothstep(158, 238, r);
   h += rim * rim * (46 + 26 * (valueNoise(x * 0.02, z * 0.02) * 0.5 + 0.5));
 
-  // The bay eats the northern edge.
   const coast = smoothstep(-88, -168, z);
   h -= coast * coast * 34;
   const westBay = smoothstep(-128, -196, x) * smoothstep(-30, -110, z);
   h -= westBay * 22;
 
-  // Mirror Lake bowl.
   const lakeD = dist2d(x, z, LAKE.x, LAKE.z);
   const lakeBlend = smoothstep(38, 15, lakeD);
   h = lerp(h, 0.4, lakeBlend * 0.92);
 
-  // Village terrace and rune clearing are flattened for building.
   const villageD = dist2d(x, z, VILLAGE.x, VILLAGE.z);
   h = lerp(h, 9.6, smoothstep(40, 17, villageD) * 0.94);
   const runeD = dist2d(x, z, 66, 60);
   h = lerp(h, 11.5, smoothstep(24, 10, runeD) * 0.85);
   const towerD = dist2d(x, z, 78, -56);
   h = lerp(h, 24.5, smoothstep(20, 8, towerD) * 0.8);
-  // --- round1 terrain expansion: Emberfall Terrace viewpoint plateau ---
-  // Same analytic heightfield drives mesh/collision/camera, so the new
-  // plateau is walkable and camera-safe by construction.
   const terraceD = dist2d(x, z, 104, 66);
   h = lerp(h, 27.5, smoothstep(26, 12, terraceD) * 0.88);
 
@@ -190,30 +170,24 @@ function terrainColor(x, z, h) {
   const meadow = valueNoise(x * 0.065 - 12, z * 0.065 + 23) * 0.5 + 0.5;
   const fine = valueNoise(x * 0.22, z * 0.22) * 0.5 + 0.5;
 
-  // Warm meadow variation banded by elevation: sunlit valley floor -> highland turf.
   let c = mixColor(PALETTE.grassLow, PALETTE.grassHigh, patch);
   c = mixColor(c, PALETTE.grassWarm, smoothstep(0.48, 0.88, meadow) * smoothstep(22, 7, h) * 0.42);
   c = mixColor(c, PALETTE.grassDry, smoothstep(0.7, 0.96, patch) * smoothstep(26, 6, h) * 0.34);
-  // fine two-scale mottling breaks up flat colour blocks up close and from above
   const micro = valueNoise(x * 0.55 + 7, z * 0.55 - 3) * 0.5 + 0.5;
   c = scaleColor(c, 0.96 + micro * 0.08);
   c = mixColor(c, PALETTE.meadowHigh, smoothstep(13, 27, h) * 0.62);
   c = mixColor(c, PALETTE.forestFloor, smoothstep(58, 24, dist2d(x, z, 66, 60)) * 0.72);
 
-  // Rocky peaks & cliffs: warm granite on mid ridges, dark slate on steep/high faces.
   const rockTone = mixColor(PALETTE.rockWarm, PALETTE.rock, smoothstep(18, 38, h));
   c = mixColor(c, rockTone, smoothstep(0.41, 0.98, slope));
   c = mixColor(c, PALETTE.rockDark, smoothstep(26, 46, h) * (0.45 + 0.4 * smoothstep(0.4, 0.9, slope)));
-  // Snow caps cling to high elevations and ease off steep rocky cliff ribs.
   const snowMask = smoothstep(37, 50, h + fine * 4.5 - slope * 6.5);
   const snowCol = mixColor(PALETTE.snow, PALETTE.snowShade, smoothstep(0.35, 0.85, slope) * 0.55);
   c = mixColor(c, snowCol, snowMask);
 
-  // Obsidian glass around the crest.
   const crestD = dist2d(x, z, 30, -116);
   c = mixColor(c, PALETTE.obsidian, smoothstep(30, 12, crestD) * 0.85);
 
-  // Sandy coastal shores, wet sand tide line, and Mirror Lake sandy rim.
   const shoreSand = smoothstep(3.4, 1.3, h);
   c = mixColor(c, PALETTE.sand, shoreSand);
   c = mixColor(c, PALETTE.sandWet, smoothstep(1.4, 0.45, h) * 0.75);
@@ -222,7 +196,6 @@ function terrainColor(x, z, h) {
   c = mixColor(c, PALETTE.sand, lakeShore * 0.72);
   if (h < WATER_Y + 0.2) c = mixColor(c, hex(0x88aa8c), 0.52);
 
-  // Warm dirt paths with lighter packed center and sunlit village plaza.
   const pathD = distToPaths(x, z);
   if (h > 2.4) {
     c = mixColor(c, PALETTE.dirt, smoothstep(3.0, 1.1, pathD) * 0.8);
@@ -231,14 +204,12 @@ function terrainColor(x, z, h) {
   const plazaD = dist2d(x, z, VILLAGE.x, VILLAGE.z + 2);
   const plazaMask = smoothstep(19, 10, plazaD);
   c = mixColor(c, PALETTE.plaza, plazaMask * 0.85);
-  // cobble speckle inside the plaza so it is not a flat disc from above
   const cobble = valueNoise(x * 1.15, z * 1.15) * 0.5 + 0.5;
   c = scaleColor(c, 1 - plazaMask * smoothstep(0.62, 0.9, cobble) * 0.14);
 
   return scaleColor(c, 0.94 + fine * 0.12);
 }
 
-// Triangle with a colour per vertex, for the smoothly-shaded heightfield.
 function triVertexColors(b, a, bPt, cPt, ca, cb, cc) {
   const ux = bPt[0] - a[0];
   const uy = bPt[1] - a[1];
@@ -304,7 +275,6 @@ function buildTerrain(b) {
   }
 }
 
-// --------------------------------------------------------------------- props
 
 function pineTree(rng, tall) {
   const t = new MeshBuilder();
@@ -344,28 +314,23 @@ function house(rng, wallColor, roofColor) {
   h.box(0, wallH / 2, 0, w, wallH, d, wallColor);
   h.box(0, 0.25, 0, w + 0.3, 0.5, d + 0.3, PALETTE.stone);
   h.roof(0, wallH, 0, w + 0.9, 1.9, d + 0.9, roofColor);
-  // ridge beam + dark eave trim so roofs read as built, not coloured blocks
   const trim = scaleColor(roofColor, 0.62);
   h.box(0, wallH + 1.92, 0, 0.34, 0.22, d + 1.0, trim);
   h.box(-(w / 2 + 0.42), wallH + 0.04, 0, 0.18, 0.2, d + 0.95, trim);
   h.box(w / 2 + 0.42, wallH + 0.04, 0, 0.18, 0.2, d + 0.95, trim);
-  // corner posts
   for (const px of [-w / 2 + 0.12, w / 2 - 0.12]) {
     for (const pz of [-d / 2 + 0.12, d / 2 - 0.12]) {
       h.box(px, wallH / 2, pz, 0.24, wallH, 0.24, PALETTE.woodDark);
     }
   }
-  // door + step on the south face
   h.box(0, 1.0, d / 2 + 0.06, 0.95, 2.0, 0.12, PALETTE.woodDark);
   h.box(0, 0.12, d / 2 + 0.45, 1.5, 0.24, 0.8, PALETTE.stone);
-  // glowing windows, both long faces
   for (const side of [1, -1]) {
     for (const off of [-w / 4 - 0.4, w / 4 + 0.4]) {
       h.box(off, 1.75, side * (d / 2 + 0.05), 0.85, 0.95, 0.1, PALETTE.lantern, 1.05);
       h.box(off, 1.75, side * (d / 2 + 0.02), 1.0, 1.1, 0.06, PALETTE.woodDark);
     }
   }
-  // chimney
   h.box(w / 4, wallH + 1.7, 0, 0.55, 1.5, 0.55, PALETTE.stone);
   h.box(w / 4, wallH + 2.5, 0, 0.75, 0.22, 0.75, PALETTE.rockDark);
   return h;
@@ -389,7 +354,6 @@ function marketStall(rng, canopyColor) {
     const stripe = i % 2 === 0 ? canopyColor : PALETTE.cream;
     t.box(-1.3 + i * 0.65, 2.45, 0, 0.66, 0.12, 2.0, stripe);
   }
-  // produce: little coloured spheres in rows
   const fruit = [hex(0xe04a3a), hex(0xf2a03c), hex(0x7ac74f), hex(0x9a5fc0)];
   for (let i = 0; i < 8; i++) {
     t.sphere(-1 + (i % 4) * 0.65, 1.25, i < 4 ? -0.32 : 0.32, 0.2, 4, 6,
@@ -408,7 +372,6 @@ function greatOak() {
   t.sphere(2.4, 5.6, 0.8, 2.2, 5, 8, scaleColor(c, 1.07), 0, 0.85);
   t.sphere(-2.4, 5.8, -0.7, 2.3, 5, 8, scaleColor(c, 0.95), 0, 0.85);
   t.sphere(0.4, 8.3, -0.6, 2.4, 5, 8, scaleColor(c, 1.12), 0, 0.8);
-  // hanging lanterns
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     t.box(Math.cos(a) * 2.9, 4.6, Math.sin(a) * 2.9, 0.3, 0.36, 0.3, PALETTE.lantern, 1.45);
@@ -469,7 +432,6 @@ function starspireTower() {
   t.cylinder(0, 13.7, 0, 1.5, 1.5, 2.6, 8, PALETTE.cream);
   t.cone(0, 16.3, 0, 2.3, 3.6, 8, PALETTE.roofTeal);
   t.octahedron(0, 20.6, 0, 0.55, 1.7, PALETTE.gold, 1.2);
-  // door, windows, banner
   t.box(0, 1.4, 3.25, 1.2, 2.8, 0.18, PALETTE.woodDark);
   for (const wy of [5.5, 8.5, 11.2]) {
     t.box(0, wy, 2.95 - (wy - 5.5) * 0.09, 0.7, 1.1, 0.14, PALETTE.lantern, 1.0);
@@ -511,7 +473,6 @@ function obsidianSpires(rng) {
     t.place(spire, [Math.cos(a) * d, -0.4, Math.sin(a) * d], rng() * Math.PI,
       (rng() - 0.5) * 0.24, (rng() - 0.5) * 0.24);
   }
-  // crest arch: two leaning pillars and a lintel shard
   const left = new MeshBuilder();
   left.cone(0, 0, 0, 1.3, 8.5, 5, PALETTE.obsidian);
   t.place(left, [-2.6, 0, 0], 0, 0, 0.17);
@@ -528,7 +489,6 @@ function boat(rng, sailColor) {
   t.roof(0, -0.55, 0, 1.9, 1.1, 5.2, PALETTE.woodDark);
   t.box(0, 1.15, 0, 2.1, 0.18, 5.4, PALETTE.woodDark);
   t.cylinder(0, 1.1, 0.3, 0.09, 0.07, 4.6, 5, PALETTE.woodDark);
-  // triangular sail
   t.tri([0.06, 5.4, 0.3], [0.06, 1.7, 0.3], [0.06, 1.7, -2.1], sailColor);
   t.tri([-0.06, 5.4, 0.3], [-0.06, 1.7, -2.1], [-0.06, 1.7, 0.3], scaleColor(sailColor, 0.92));
   t.box(0, 5.75, 0.3, 0.06, 0.42, 0.95, hex(0xc63a5a));
@@ -547,7 +507,6 @@ function fenceRun(length) {
   return t;
 }
 
-// ------------------------------------------------------------- static valley
 
 function scatterOK(x, z, rng) {
   const h = groundHeight(x, z);
@@ -570,8 +529,6 @@ export function buildStaticWorld() {
 
   buildTerrain(b);
 
-  // Sea and lake surfaces (drawn in the same mesh; slight glow keeps the
-  // water luminous at dusk).
   const sea = new MeshBuilder();
   sea.disc(0, WATER_Y, -60, 330, 40, hex(0x1c74ad), 0.22);
   b.add(sea, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
@@ -579,7 +536,6 @@ export function buildStaticWorld() {
   lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x2b9ec4), 0.22);
   b.add(lake, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
-  // --- village ---
   const villageY = groundHeight(VILLAGE.x, VILLAGE.z);
   const houseSpots = [
     [-11, 30, 0.5], [-13, 42, 1.2], [-8, 52, 2.6], [11, 29, -0.6],
@@ -600,8 +556,6 @@ export function buildStaticWorld() {
     b.place(house(rng, wall, roof),
       [hx, groundHeight(hx, hz) - 0.15, hz], yaw);
   });
-  // Soft contact shadows baked as dark discs: grounds buildings/trees
-  // without a shadow-map pass (performance red line).
   const contactShadow = (x, z, r) => {
     const disc = new MeshBuilder();
     disc.disc(0, 0, 0, r, 18, hex(0x2e5230));
@@ -613,14 +567,12 @@ export function buildStaticWorld() {
   b.place(marketStall(rng, PALETTE.roofRed), [7.5, villageY, 43], -0.5);
   b.place(marketStall(rng, PALETTE.roofTeal), [-7.5, villageY, 45], 0.55);
   b.place(marketStall(rng, hex(0xd9822e)), [4, villageY, 48.5], 2.9);
-  // well
   const well = new MeshBuilder();
   well.cylinder(0, 0, 0, 1.05, 0.95, 0.95, 9, PALETTE.stone);
   well.cylinder(-0.95, 0, 0, 0.09, 0.09, 2.3, 5, PALETTE.woodDark);
   well.cylinder(0.95, 0, 0, 0.09, 0.09, 2.3, 5, PALETTE.woodDark);
   well.roof(0, 2.3, 0, 2.7, 0.9, 1.7, PALETTE.roofRed);
   b.place(well, [3.5, villageY, 38.5], 0.3);
-  // lanterns around plaza and paths
   const lanternSpots = [
     [-6, 36], [6, 36], [-6, 46], [6, 46], [0, 27], [-16, 16], [24, 10],
     [48, -18], [-42, 2], [30, 50], [-10, -34], [10, -80],
@@ -628,7 +580,6 @@ export function buildStaticWorld() {
   for (const [lx, lz] of lanternSpots) {
     b.place(lanternPost(), [lx, groundHeight(lx, lz), lz], rng() * Math.PI);
   }
-  // fences + hay bales + crates near the village edge
   b.place(fenceRun(13), [-15, groundHeight(-15, 50), 50], 0.25);
   b.place(fenceRun(11), [16, groundHeight(16, 49), 49], -0.4);
   for (let i = 0; i < 5; i++) {
@@ -648,25 +599,21 @@ export function buildStaticWorld() {
     b.place(crate, [cx, groundHeight(cx, cz), cz], rng() * Math.PI);
   }
 
-  // --- landmarks ---
   b.place(windmillTower(), [-40, groundHeight(-40, 12) - 0.2, 12], 0.7);
   b.place(lighthouse(), [-98, Math.max(groundHeight(-98, -96), 1.2), -96], 0.5);
   b.place(starspireTower(), [78, groundHeight(78, -56) - 0.2, -56], -0.4);
   b.place(runeCircle(rng), [66, groundHeight(66, 60), 60], 0);
   b.place(obsidianSpires(rng), [30, groundHeight(30, -116) - 0.3, -116], 0.2);
-  // --- round1 terrain expansion: Emberfall Terrace dressing ---
   {
     const tx = 104;
     const tz = 66;
     const ty = groundHeight(tx, tz);
-    // stone arch framing the valley view west
     const arch = new MeshBuilder();
     arch.box(-2.4, 2.2, 0, 0.9, 4.4, 0.9, PALETTE.stone);
     arch.box(2.4, 2.2, 0, 0.9, 4.4, 0.9, PALETTE.stone);
     arch.box(0, 4.7, 0, 6.2, 0.8, 1.0, PALETTE.rockWarm);
     arch.octahedron(0, 5.7, 0, 0.45, 1.6, hex(0xff8a3c), 1.0);
     b.place(arch, [tx - 6, groundHeight(tx - 6, tz), tz], Math.PI / 2);
-    // ember standing stones + lanterns around the plateau rim
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.4;
       const sx = tx + Math.cos(a) * 9.5;
@@ -681,7 +628,6 @@ export function buildStaticWorld() {
     for (const [lx, lz] of [[96, 58], [100, 72], [112, 62]]) {
       b.place(lanternPost(), [lx, groundHeight(lx, lz), lz], rng() * Math.PI);
     }
-    // viewpoint disc + banner poles
     const disc = new MeshBuilder();
     disc.disc(0, 0, 0, 5.5, 22, hex(0xd8b98a));
     disc.ring(0, 0.04, 0, 4.9, 5.5, 26, hex(0xff8a3c), 0.35);
@@ -694,7 +640,6 @@ export function buildStaticWorld() {
       b.place(pole, [tx - 4, groundHeight(tx - 4, tz + side * 5), tz + side * 5], 0.3 * side);
     }
   }
-  // crystal isle rocks (the crystal itself is dynamic and spins)
   for (let i = 0; i < 7; i++) {
     const a = rng() * Math.PI * 2;
     const d = 2 + rng() * 4.5;
@@ -707,7 +652,6 @@ export function buildStaticWorld() {
       b.place(shard, [rx, LAKE.waterY + 0.2, rz], rng() * 3, (rng() - 0.5) * 0.5, 0);
     }
   }
-  // stepping stones to the isle
   for (let i = 0; i < 6; i++) {
     const t = i / 5;
     const sx = lerp(LAKE.x + 24, LAKE.x + 5, t);
@@ -717,7 +661,6 @@ export function buildStaticWorld() {
     b.place(stone, [sx, LAKE.waterY - 0.35, sz], rng() * 3);
   }
 
-  // --- bay: pier and boats ---
   const pier = new MeshBuilder();
   pier.box(0, 0, 0, 3.2, 0.35, 26, PALETTE.wood);
   for (let i = 0; i < 6; i++) {
@@ -729,7 +672,6 @@ export function buildStaticWorld() {
   b.place(boat(rng, hex(0xf2c14e)), [-40, WATER_Y + 0.15, -136], -0.5);
   b.place(boat(rng, hex(0x7fc8bc)), [18, WATER_Y + 0.15, -148], 1.9);
 
-  // --- vegetation & rocks scatter ---
   let placedTrees = 0;
   let guard = 0;
   while (placedTrees < 470 && guard++ < 9000) {
@@ -762,12 +704,9 @@ export function buildStaticWorld() {
       (rng() - 0.5) * 0.4, 0, 0.5 + rng() * 1.9);
     placedRocks++;
   }
-  // grass tufts and wildflowers for close-up texture
   let tufts = 0;
   guard = 0;
   while (tufts < 360 && guard++ < 9000) {
-    // Half the tufts cluster near the village/spawn foreground where the
-    // camera actually looks; total count unchanged (performance).
     const near = rng() < 0.52;
     const x = near ? VILLAGE.x + (rng() - 0.5) * 130 : (rng() - 0.5) * 330;
     const z = near ? 52 + (rng() - 0.5) * 110 : (rng() - 0.5) * 330;
@@ -799,7 +738,6 @@ export function buildStaticWorld() {
   return b;
 }
 
-// ------------------------------------------------------------ dynamic actors
 
 export function playerParts() {
   const skin = hex(0xf2c49b);
@@ -929,7 +867,6 @@ export function gateMesh(color, glow) {
 
 export function discMesh(radius, color, glow) {
   const t = new MeshBuilder();
-  // Built facing +Z so a yaw/pitch billboard can aim it at the camera.
   const flat = new MeshBuilder();
   flat.disc(0, 0, 0, radius, 24, color, glow);
   t.place(flat, [0, 0, 0], 0, Math.PI / 2, 0);
@@ -946,7 +883,6 @@ export function moonshardMesh() {
 
 export function beaconBeamMesh() {
   const t = new MeshBuilder();
-  // Long translucent cone; the renderer draws it with alpha at night.
   t.cylinder(0, 0, 0, 0.45, 3.4, 48, 12, hex(0xffd98a), 1.5); // beam widens as it sweeps
   return t;
 }

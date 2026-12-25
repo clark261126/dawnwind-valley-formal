@@ -1,5 +1,3 @@
-// Dawnwind Valley — synthesized sound. No audio files: every chirp, chime
-// and engine note is an oscillator shaped by a tiny envelope.
 
 export class SoundKit {
   constructor() {
@@ -17,7 +15,6 @@ export class SoundKit {
     this.ambientTimer = 0;
   }
 
-  // Browsers require a user gesture before audio can start.
   unlock() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -40,7 +37,6 @@ export class SoundKit {
     this.applyGain();
     return this.enabled;
   }
-  // round3: volume slider / [ ] keys. Unmutes when raised above zero.
   setVolume(v) {
     this.volume = Math.max(0, Math.min(1, v));
     if (this.volume > 0) this.enabled = true;
@@ -113,7 +109,6 @@ export class SoundKit {
     }
   }
 
-  // Engine is one sawtooth whose pitch follows the rover's speed.
   setEngine(on, speedRatio) {
     if (!this.ctx) return;
     if (on && !this.engineOsc) {
@@ -153,7 +148,6 @@ export class SoundKit {
   }
 
   shard(stepIndex) {
-    // Pentatonic ladder: each shard in a streak rings a note higher.
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5];
     const freq = scale[Math.min(stepIndex, scale.length - 1)];
     this.tone(freq, 0.5, 'sine', 0.2);
@@ -199,16 +193,12 @@ export class SoundKit {
     this.tone(base * 1.1, 0.11, 'sine', 0.03, base * 0.9, 0.13);
   }
 
-  // ---- round2: interaction + night + endgame synthesized layers ----
   resonance(step) {
-    // Moonshard resonance: rising glassy arpeggio, brighter each link.
     const base = 659.25 * Math.pow(1.122, Math.min(step, 7));
     [1, 1.5, 2, 3].forEach((m, i) => this.tone(base * m, 0.7, 'sine', 0.13 - i * 0.02, null, i * 0.07));
     this.noiseBurst(0.25, 0.05, 4200);
   }
   resonanceBurst(step, boosted = false) {
-    // Round5 activation moment: sub thump + rising chord + air sweep,
-    // brighter and wider when the collect was boosted.
     const base = 523.25 * Math.pow(1.122, Math.min(step, 7));
     this.tone(98, 0.55, 'sine', 0.22, 49);
     [1, 1.5, 2, 3, 4].forEach((m, i) =>
@@ -244,7 +234,6 @@ export class SoundKit {
   owl() { this.tone(392, 0.28, 'sine', 0.06, 349); this.tone(392, 0.4, 'sine', 0.055, 330, 0.38); }
   villageMurmur() { this.noiseBurst(0.8, 0.025, 500); this.tone(300 + Math.random() * 200, 0.2, 'triangle', 0.02); }
 
-  // ---- round3: resonance anti-error + physics toys ----
   wrongShard() { // dull two-note 'not yet', clearly unlike the chime
     this.tone(196, 0.22, 'triangle', 0.14, 174);
     this.tone(147, 0.3, 'triangle', 0.12, 131, 0.13);
@@ -264,7 +253,6 @@ export class SoundKit {
     this.noiseBurst(0.35, 0.1, 3200);
   }
   landRing() { this.noiseBurst(0.16, 0.12, 700); this.tone(262, 0.25, 'triangle', 0.1, 392); }
-  // ---- round8: mastery loop ----
   routeBonus() { [1046.5, 1318.5, 1760].forEach((f, i) => this.tone(f, 0.45, 'triangle', 0.12, null, i * 0.06)); this.noiseBurst(0.3, 0.08, 3600); }
   requestDone() { [659.25, 880, 1108.7, 1318.5].forEach((f, i) => this.tone(f, 0.6, 'sine', 0.11, null, i * 0.09)); }
   gust() { this.noiseBurst(1.1, 0.14, 1100); this.tone(196, 0.9, 'sine', 0.06, 392); }
