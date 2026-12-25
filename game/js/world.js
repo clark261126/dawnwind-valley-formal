@@ -1,6 +1,19 @@
 
 import { MeshBuilder } from './gl.js';
-import { clamp, lerp, smoothstep, fbm, valueNoise, makeRng, hex, mixColor, scaleColor, jitterColor, dist2d } from './math.js';
+import {
+  clamp,
+  lerp,
+  smoothstep,
+  fbm,
+  valueNoise,
+  makeRng,
+  hex,
+  mixColor,
+  scaleColor,
+  jitterColor,
+  dist2d,
+} from './math.js';
+
 export const PALETTE = {
   grassLow: hex(0x5c9a46), grassHigh: hex(0x6fae4e), grassWarm: hex(0x8aa254), grassDry: hex(0xbdb45c),
   meadowHigh: hex(0x4f9450), forestFloor: hex(0x447e45), sand: hex(0xf9d98c), sandWet: hex(0xe8cf9a),
@@ -13,10 +26,12 @@ export const PALETTE = {
   stone: hex(0xb8a88e), crystal: hex(0x7fe3e0), gold: hex(0xffc93c), lantern: hex(0xff8f1f),
   white: hex(0xffffff),
 };
+
 export const WATER_Y = 0.4;
 export const LAKE = { x: -74, z: -14, waterY: 2.1, radius: 27 };
 export const VILLAGE = { x: 0, z: 38 };
 export const SPAWN = { x: 0, z: 56, yaw: 0.05 }; // plaza edge: hero feet clear, village + landmarks ahead
+
 export const LANDMARKS = [
   { name: 'Elder Rowan', place: 'Dawnwind Village', x: 2, z: 34, quest: 'Speak with Elder Rowan beneath the great oak.', done: 'Rowan smiles. "The valley wind has chosen you, traveller."' },
   { name: 'Mirror Crystal', place: 'Mirror Lake', x: LAKE.x, z: LAKE.z, quest: 'Touch the Mirror Crystal on the lake isle.', done: 'The crystal hums and shows the whole valley at dawn.' },
@@ -25,31 +40,52 @@ export const LANDMARKS = [
   { name: 'Obsidian Crest', place: 'Obsidian Crest', x: 30, z: -116, quest: 'Stand upon the Obsidian Crest above the bay.', done: 'Black glass sings in the wind. One last walk home.' },
   { name: 'Elder Rowan', place: 'Dawnwind Village', x: 2, z: 34, quest: 'Return to Elder Rowan and tell the tale.', done: 'The village cheers. Dawnwind Valley is yours to roam, champion!' },
 ];
+
 export const THERMALS = [
-  { x: -40, z: 2, radius: 7, top: 46 }, { x: -52, z: -34, radius: 7, top: 44 },
-  { x: 62, z: -38, radius: 7, top: 52 }, { x: 16, z: -96, radius: 8, top: 58 },
+  { x: -40, z: 2, radius: 7, top: 46 },
+  { x: -52, z: -34, radius: 7, top: 44 },
+  { x: 62, z: -38, radius: 7, top: 52 },
+  { x: 16, z: -96, radius: 8, top: 58 },
   { x: 92, z: 44, radius: 7, top: 50 },
 ];
+
 export const GATES = [
-  { x: 0, z: 22 }, { x: -34, z: 6 },
-  { x: -58, z: -30 }, { x: -30, z: -66 },
-  { x: 14, z: -88 }, { x: 52, z: -70 },
-  { x: 72, z: -24 }, { x: 40, z: 18 },
+  { x: 0, z: 22 },
+  { x: -34, z: 6 },
+  { x: -58, z: -30 },
+  { x: -30, z: -66 },
+  { x: 14, z: -88 },
+  { x: 52, z: -70 },
+  { x: 72, z: -24 },
+  { x: 40, z: 18 },
 ];
+
 export const SHARDS = [
-  { x: -12, z: 48, lift: 1.6 }, { x: -36, z: 16, lift: 3.2 },
-  { x: LAKE.x + 6, z: LAKE.z - 4, lift: 4.5 }, { x: -96, z: -88, lift: 2.2 },
-  { x: -58, z: -58, lift: 6.0 }, { x: 78, z: -56, lift: 9.5 },
-  { x: 96, z: -20, lift: 2.0 }, { x: 66, z: 60, lift: 3.4 },
-  { x: 92, z: 84, lift: 2.4 }, { x: 30, z: -116, lift: 5.0 },
-  { x: -18, z: -84, lift: 7.0 }, { x: 18, z: 96, lift: 2.6 },
+  { x: -12, z: 48, lift: 1.6 },
+  { x: -36, z: 16, lift: 3.2 },
+  { x: LAKE.x + 6, z: LAKE.z - 4, lift: 4.5 },
+  { x: -96, z: -88, lift: 2.2 },
+  { x: -58, z: -58, lift: 6.0 },
+  { x: 78, z: -56, lift: 9.5 },
+  { x: 96, z: -20, lift: 2.0 },
+  { x: 66, z: 60, lift: 3.4 },
+  { x: 92, z: 84, lift: 2.4 },
+  { x: 30, z: -116, lift: 5.0 },
+  { x: -18, z: -84, lift: 7.0 },
+  { x: 18, z: 96, lift: 2.6 },
 ];
+
 export const MOONSHARDS = [
-  { x: -34, z: 44, lift: 2.0 },   // west meadow, first easy find { x: LAKE.x + 14, z: LAKE.z + 16, lift: 2.4 }, // Mirror Lake shore
-  { x: -98, z: -88, lift: 3.0 },  // below the lighthouse { x: 66, z: 52, lift: 2.6 },    // Mistwood edge
-  { x: 84, z: -44, lift: 3.2 },   // Starspire slope { x: 30, z: -108, lift: 3.4 },  // Obsidian approach
-  { x: -58, z: 74, lift: 2.2 },   // south-west highland { x: 104, z: 66, lift: 2.8 },   // Emberfall Terrace
+  { x: -34, z: 44, lift: 2.0 },   // west meadow, first easy find
+  { x: LAKE.x + 14, z: LAKE.z + 16, lift: 2.4 }, // Mirror Lake shore
+  { x: -98, z: -88, lift: 3.0 },  // below the lighthouse
+  { x: 66, z: 52, lift: 2.6 },    // Mistwood edge
+  { x: 84, z: -44, lift: 3.2 },   // Starspire slope
+  { x: 30, z: -108, lift: 3.4 },  // Obsidian approach
+  { x: -58, z: 74, lift: 2.2 },   // south-west highland
+  { x: 104, z: 66, lift: 2.8 },   // Emberfall Terrace
 ];
+
 const PATHS = [
   [[0, 52], [0, 30], [-18, 14], [-44, 0], [-62, -8]],
   [[0, 30], [26, 8], [52, -22], [70, -44], [78, -54]],
@@ -58,14 +94,17 @@ const PATHS = [
   [[0, 52], [4, 78], [14, 96]],
   [[66, 60], [78, 52], [88, 60], [96, 54], [104, 64]],
 ];
+
 function gauss(x, z, cx, cz, sigma, height) {
   const d2 = (x - cx) * (x - cx) + (z - cz) * (z - cz);
   return height * Math.exp(-d2 / (2 * sigma * sigma));
 }
+
 export function groundHeight(x, z) {
   let h = 7.5;
   h += fbm(x * 0.011, z * 0.011, 3) * 8.5;
   h += fbm(x * 0.045 + 9, z * 0.045 - 4, 2) * 1.6;
+
   h += gauss(x, z, 128, -128, 58, 72); // snow peak, north-east
   h += gauss(x, z, -138, -96, 52, 34); // western headland
   h += gauss(x, z, 78, -56, 40, 17); // Starspire hill
@@ -74,16 +113,20 @@ export function groundHeight(x, z) {
   h += gauss(x, z, 30, -118, 36, 24); // obsidian ridge
   h += gauss(x, z, 104, 66, 44, 20); // south-east highland
   h += gauss(x, z, -104, 78, 46, 18); // south-west highland
+
   const r = Math.hypot(x, z + 6);
   const rim = smoothstep(158, 238, r);
   h += rim * rim * (46 + 26 * (valueNoise(x * 0.02, z * 0.02) * 0.5 + 0.5));
+
   const coast = smoothstep(-88, -168, z);
   h -= coast * coast * 34;
   const westBay = smoothstep(-128, -196, x) * smoothstep(-30, -110, z);
   h -= westBay * 22;
+
   const lakeD = dist2d(x, z, LAKE.x, LAKE.z);
   const lakeBlend = smoothstep(38, 15, lakeD);
   h = lerp(h, 0.4, lakeBlend * 0.92);
+
   const villageD = dist2d(x, z, VILLAGE.x, VILLAGE.z);
   h = lerp(h, 9.6, smoothstep(40, 17, villageD) * 0.94);
   const runeD = dist2d(x, z, 66, 60);
@@ -92,14 +135,17 @@ export function groundHeight(x, z) {
   h = lerp(h, 24.5, smoothstep(20, 8, towerD) * 0.8);
   const terraceD = dist2d(x, z, 104, 66);
   h = lerp(h, 27.5, smoothstep(26, 12, terraceD) * 0.88);
+
   return Math.max(h, -7);
 }
+
 export function slopeAt(x, z) {
   const e = 1.6;
   const dx = groundHeight(x + e, z) - groundHeight(x - e, z);
   const dz = groundHeight(x, z + e) - groundHeight(x, z - e);
   return Math.hypot(dx, dz) / (2 * e);
 }
+
 function distToPaths(x, z) {
   let best = 1e9;
   for (const path of PATHS) {
@@ -115,11 +161,13 @@ function distToPaths(x, z) {
   }
   return best;
 }
+
 function terrainColor(x, z, h) {
   const slope = slopeAt(x, z);
   const patch = valueNoise(x * 0.028 + 40, z * 0.028 - 17) * 0.5 + 0.5;
   const meadow = valueNoise(x * 0.065 - 12, z * 0.065 + 23) * 0.5 + 0.5;
   const fine = valueNoise(x * 0.22, z * 0.22) * 0.5 + 0.5;
+
   let c = mixColor(PALETTE.grassLow, PALETTE.grassHigh, patch);
   c = mixColor(c, PALETTE.grassWarm, smoothstep(0.48, 0.88, meadow) * smoothstep(22, 7, h) * 0.42);
   c = mixColor(c, PALETTE.grassDry, smoothstep(0.7, 0.96, patch) * smoothstep(26, 6, h) * 0.34);
@@ -127,14 +175,17 @@ function terrainColor(x, z, h) {
   c = scaleColor(c, 0.96 + micro * 0.08);
   c = mixColor(c, PALETTE.meadowHigh, smoothstep(13, 27, h) * 0.62);
   c = mixColor(c, PALETTE.forestFloor, smoothstep(58, 24, dist2d(x, z, 66, 60)) * 0.72);
+
   const rockTone = mixColor(PALETTE.rockWarm, PALETTE.rock, clamp(smoothstep(18, 38, h) + (fine - 0.5) * 0.55, 0, 1));
   c = mixColor(c, rockTone, smoothstep(0.36, 0.85, slope));
   c = mixColor(c, PALETTE.rockDark, smoothstep(26, 46, h) * (0.3 + 0.35 * smoothstep(0.4, 0.9, slope)));
   const snowMask = smoothstep(37, 50, h + fine * 4.5 - slope * 6.5);
   const snowCol = mixColor(PALETTE.snow, PALETTE.snowShade, smoothstep(0.35, 0.85, slope) * 0.55);
   c = mixColor(c, snowCol, snowMask);
+
   const crestD = dist2d(x, z, 30, -116);
   c = mixColor(c, PALETTE.obsidian, smoothstep(30, 12, crestD) * 0.85);
+
   const shoreSand = smoothstep(7.5, 2.2, h);
   c = mixColor(c, PALETTE.sand, shoreSand);
   c = mixColor(c, PALETTE.sandWet, smoothstep(1.9, 0.5, h) * 0.85);
@@ -142,6 +193,7 @@ function terrainColor(x, z, h) {
   const lakeShore = smoothstep(23, 17, lakeD) * smoothstep(4.2, 2.0, h);
   c = mixColor(c, PALETTE.sand, lakeShore * 0.85);
   if (h < WATER_Y + 0.2) c = mixColor(c, hex(0x3fb8c9), 0.7);
+
   const pathD = distToPaths(x, z);
   if (h > 2.4) {
     c = mixColor(c, PALETTE.dirt, smoothstep(3.0, 1.1, pathD) * 0.8);
@@ -152,8 +204,10 @@ function terrainColor(x, z, h) {
   c = mixColor(c, PALETTE.plaza, plazaMask * 0.85);
   const cobble = valueNoise(x * 1.15, z * 1.15) * 0.5 + 0.5;
   c = scaleColor(c, 1 - plazaMask * smoothstep(0.62, 0.9, cobble) * 0.14);
+
   return scaleColor(c, 0.94 + fine * 0.12);
 }
+
 function triVertexColors(b, a, bPt, cPt, ca, cb, cc) {
   const pts = [a, bPt, cPt];
   const cols = [ca, cb, cc];
@@ -168,6 +222,7 @@ function triVertexColors(b, a, bPt, cPt, ca, cb, cc) {
     b.col.push(cols[i][0], cols[i][1], cols[i][2], 0);
   }
 }
+
 function buildTerrain(b) {
   const size = 540;
   const cells = 118;
@@ -209,6 +264,7 @@ function buildTerrain(b) {
     }
   }
 }
+
 function pineTree(rng, tall) {
   const t = new MeshBuilder();
   const h = tall ? 5.2 : 3.6;
@@ -219,6 +275,7 @@ function pineTree(rng, tall) {
   t.cone(0, 1.0 + h * 0.62, 0, 0.72, h * 0.4, 6, scaleColor(green, 1.12));
   return t;
 }
+
 function roundTree(rng) {
   const t = new MeshBuilder();
   t.cylinder(0, 0, 0, 0.26, 0.16, 1.9, 6, PALETTE.trunk);
@@ -230,12 +287,14 @@ function roundTree(rng) {
   t.sphere(-0.85, 2.6, -0.35, 0.95, 3, 6, scaleColor(c, 0.94), 0, 0.9);
   return t;
 }
+
 function rock(rng, dark) {
   const t = new MeshBuilder();
   const c = jitterColor(dark ? PALETTE.obsidian : PALETTE.rock, rng, 0.1);
   t.octahedron(0, 0.35, 0, 1, 0.62, c);
   return t;
 }
+
 function house(rng, wallColor, roofColor) {
   const h = new MeshBuilder();
   const w = 4.6 + rng() * 1.6;
@@ -265,6 +324,7 @@ function house(rng, wallColor, roofColor) {
   h.box(w / 4, wallH + 2.5, 0, 0.75, 0.22, 0.75, PALETTE.rockDark);
   return h;
 }
+
 function lanternPost() {
   const t = new MeshBuilder();
   t.cylinder(0, 0, 0, 0.09, 0.07, 2.7, 5, PALETTE.woodDark);
@@ -272,6 +332,7 @@ function lanternPost() {
   t.cone(0, 3.1, 0, 0.42, 0.35, 4, PALETTE.roofTeal);
   return t;
 }
+
 function marketStall(rng, canopyColor) {
   const t = new MeshBuilder();
   t.box(0, 0.55, 0, 2.6, 1.1, 1.5, PALETTE.wood);
@@ -289,6 +350,7 @@ function marketStall(rng, canopyColor) {
   }
   return t;
 }
+
 function greatOak() {
   const t = new MeshBuilder();
   t.cylinder(0, 0, 0, 0.85, 0.5, 4.4, 7, PALETTE.trunk);
@@ -305,6 +367,7 @@ function greatOak() {
   }
   return t;
 }
+
 function windmillTower() {
   const t = new MeshBuilder();
   t.cylinder(0, 0, 0, 2.5, 1.7, 9.5, 9, PALETTE.cream);
@@ -315,6 +378,7 @@ function windmillTower() {
   t.box(1.95, 4.6, 0, 0.14, 0.8, 0.8, PALETTE.lantern, 0.9);
   return t;
 }
+
 export function windmillBlades() {
   const t = new MeshBuilder();
   t.sphere(0, 0, 0, 0.42, 4, 7, PALETTE.woodDark);
@@ -328,6 +392,7 @@ export function windmillBlades() {
   }
   return t;
 }
+
 function lighthouse() {
   const t = new MeshBuilder();
   const bands = [PALETTE.roofRed, PALETTE.white, PALETTE.roofRed, PALETTE.white, PALETTE.roofRed];
@@ -344,6 +409,7 @@ function lighthouse() {
   t.box(0, 1.1, 2.5, 1.0, 2.2, 0.16, PALETTE.woodDark);
   return t;
 }
+
 function starspireTower() {
   const t = new MeshBuilder();
   t.cylinder(0, 0, 0, 3.4, 2.5, 13, 10, PALETTE.stone);
@@ -363,6 +429,7 @@ function starspireTower() {
   t.box(1.9, 11.6, 2.15, 0.1, 0.5, 1.15, PALETTE.gold, 0.25);
   return t;
 }
+
 function runeCircle(rng) {
   const t = new MeshBuilder();
   t.disc(0, 0.06, 0, 6.4, 22, hex(0x6f7a68));
@@ -381,6 +448,7 @@ function runeCircle(rng) {
   t.octahedron(0, 1.75, 0, 0.42, 1.6, PALETTE.crystal, 1.2);
   return t;
 }
+
 function obsidianSpires(rng) {
   const t = new MeshBuilder();
   for (let i = 0; i < 13; i++) {
@@ -403,6 +471,7 @@ function obsidianSpires(rng) {
   t.octahedron(0, 8.6, 0, 0.8, 1.9, hex(0xff8a3c), 1.1);
   return t;
 }
+
 function boat(sailColor) {
   const t = new MeshBuilder();
   t.box(0, 0.55, 0, 1.9, 1.1, 5.2, PALETTE.wood);
@@ -414,6 +483,7 @@ function boat(sailColor) {
   t.box(0, 5.75, 0.3, 0.06, 0.42, 0.95, hex(0xc63a5a));
   return t;
 }
+
 function fenceRun(length) {
   const t = new MeshBuilder();
   const posts = Math.max(2, Math.round(length / 1.8));
@@ -424,6 +494,7 @@ function fenceRun(length) {
   t.box(0, 0.5, 0, length, 0.13, 0.09, PALETTE.wood);
   return t;
 }
+
 function scatterOK(x, z) {
   const h = groundHeight(x, z);
   if (h < 2.2 || h > 40) return false;
@@ -437,16 +508,20 @@ function scatterOK(x, z) {
   if (distToPaths(x, z) < 3.4) return false;
   return true;
 }
+
 export function buildStaticWorld() {
   const b = new MeshBuilder();
   const rng = makeRng(20261224);
+
   buildTerrain(b);
+
   const sea = new MeshBuilder();
   sea.disc(0, WATER_Y, -60, 330, 40, hex(0x0f7fc0), 0.22);
   b.add(sea, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const lake = new MeshBuilder();
   lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x1fa8dc), 0.22);
   b.add(lake, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
   const villageY = groundHeight(VILLAGE.x, VILLAGE.z);
   const houseSpots = [
     [-11, 30, 0.5], [-13, 42, 1.2], [-8, 52, 2.6], [11, 29, -0.6],
@@ -509,6 +584,7 @@ export function buildStaticWorld() {
     crate.box(0, s / 2, 0, s, s, s, jitterColor(PALETTE.wood, rng, 0.1));
     b.place(crate, [cx, groundHeight(cx, cz), cz], rng() * Math.PI);
   }
+
   b.place(windmillTower(), [-40, groundHeight(-40, 12) - 0.2, 12], 0.7);
   b.place(lighthouse(), [-98, Math.max(groundHeight(-98, -96), 1.2), -96], 0.5);
   b.place(starspireTower(), [78, groundHeight(78, -56) - 0.2, -56], -0.4);
@@ -570,6 +646,7 @@ export function buildStaticWorld() {
     stone.cylinder(0, 0, 0, 1.5, 1.3, 0.7, 7, PALETTE.stone);
     b.place(stone, [sx, LAKE.waterY - 0.35, sz], rng() * 3);
   }
+
   const pier = new MeshBuilder();
   pier.box(0, 0, 0, 3.2, 0.35, 26, PALETTE.wood);
   for (let i = 0; i < 6; i++) {
@@ -580,6 +657,7 @@ export function buildStaticWorld() {
   b.place(boat(PALETTE.cream), [-62, WATER_Y + 0.15, -128], 0.8);
   b.place(boat(hex(0xf2c14e)), [-40, WATER_Y + 0.15, -136], -0.5);
   b.place(boat(hex(0x7fc8bc)), [18, WATER_Y + 0.15, -148], 1.9);
+
   let placedTrees = 0;
   let guard = 0;
   while (placedTrees < 470 && guard++ < 9000) {
@@ -641,23 +719,28 @@ export function buildStaticWorld() {
     b.place(f, [x, h, z], rng() * Math.PI);
     flowers++;
   }
+
   return b;
 }
+
 export function playerParts() {
   const skin = hex(0xf2c49b);
   const tunic = hex(0xe86a35); // warm hero contrast
   const trousers = hex(0x274b63);
   const scarf = hex(0xf2b63c);
+
   const torso = new MeshBuilder();
   torso.box(0, 0.32, 0, 0.62, 0.72, 0.38, tunic);
   torso.box(0, -0.02, 0, 0.66, 0.16, 0.42, PALETTE.woodDark);
   torso.box(0, 0.66, 0.1, 0.5, 0.18, 0.3, scarf);
   torso.box(0, 0.34, -0.27, 0.5, 0.62, 0.16, hex(0xa06a3a)); // backpack
+
   const head = new MeshBuilder();
   head.sphere(0, 0.26, 0, 0.31, 5, 8, skin);
   head.sphere(0, 0.4, -0.05, 0.33, 4, 8, hex(0x5a3a22), 0, 0.78); // hair cap
   head.cone(0, 0.60, 0, 0.30, 0.44, 8, hex(0xf2b63c), 0.12); // gold cap
   head.box(0, 0.24, 0.3, 0.1, 0.12, 0.08, skin); // nose
+
   const arm = (side) => {
     const a = new MeshBuilder();
     a.box(side * 0.05, -0.3, 0, 0.2, 0.62, 0.22, tunic);
@@ -677,8 +760,10 @@ export function playerParts() {
   glider.box(0, -0.28, 0.1, 0.12, 0.5, 0.12, PALETTE.woodDark);
   glider.box(-0.8, -0.3, 0, 0.07, 0.55, 0.07, PALETTE.woodDark);
   glider.box(0.8, -0.3, 0, 0.07, 0.55, 0.07, PALETTE.woodDark);
+
   return { torso, head, armL: arm(-1), armR: arm(1), legL: leg(), legR: leg(), glider };
 }
+
 export function elderMesh() {
   const t = new MeshBuilder();
   t.cone(0, 0, 0, 0.62, 1.9, 8, hex(0x5a4a8c));
@@ -689,6 +774,7 @@ export function elderMesh() {
   t.octahedron(0.62, 2.72, 0.15, 0.17, 1.5, PALETTE.crystal, 1.1);
   return t;
 }
+
 export function roverParts() {
   const body = new MeshBuilder();
   const paint = hex(0xe0643a);
@@ -705,6 +791,7 @@ export function roverParts() {
   body.box(0.7, 0.95, -1.5, 0.12, 0.4, 0.12, PALETTE.rockDark);
   body.cylinder(0.62, 1.35, -0.9, 0.035, 0.035, 1.1, 4, PALETTE.rockDark);
   body.octahedron(0.62, 2.55, -0.9, 0.1, 1.4, PALETTE.gold, 1.0);
+
   const wheel = new MeshBuilder();
   const tyre = new MeshBuilder();
   tyre.cylinder(0, -0.24, 0, 0.46, 0.46, 0.48, 10, hex(0x2b2b33));
@@ -712,6 +799,7 @@ export function roverParts() {
   wheel.place(tyre, [0, 0, 0], 0, 0, Math.PI / 2);
   return { body, wheel };
 }
+
 export function balloonMesh(colorA, colorB) {
   const t = new MeshBuilder();
   t.sphere(0, 3.4, 0, 3.3, 7, 12, colorA, 0, 1.12);
@@ -724,6 +812,7 @@ export function balloonMesh(colorA, colorB) {
   }
   return t;
 }
+
 export function cloudMesh(rng) {
   const t = new MeshBuilder();
   const puffs = 4 + Math.floor(rng() * 3);
@@ -733,11 +822,13 @@ export function cloudMesh(rng) {
   }
   return t;
 }
+
 export function shardMesh() {
   const t = new MeshBuilder();
   t.octahedron(0, 0, 0, 0.42, 1.65, PALETTE.gold, 1.15);
   return t;
 }
+
 export function mirrorCrystalMesh() {
   const t = new MeshBuilder();
   t.octahedron(0, 0, 0, 1.25, 2.1, PALETTE.crystal, 0.95);
@@ -745,6 +836,7 @@ export function mirrorCrystalMesh() {
   t.octahedron(-1.05, -1.7, -0.3, 0.42, 1.8, hex(0x9a7fe8), 0.8);
   return t;
 }
+
 export function gateMesh(color, glow) {
   const t = new MeshBuilder();
   t.cylinder(-3.4, 0, 0, 0.3, 0.24, 5.6, 7, PALETTE.woodDark);
@@ -755,6 +847,7 @@ export function gateMesh(color, glow) {
   t.ring(0, 0.12, 0, 3.1, 3.45, 24, color, glow);
   return t;
 }
+
 export function discMesh(radius, color, glow) {
   const t = new MeshBuilder();
   const flat = new MeshBuilder();
@@ -762,12 +855,14 @@ export function discMesh(radius, color, glow) {
   t.place(flat, [0, 0, 0], 0, Math.PI / 2, 0);
   return t;
 }
+
 export function moonshardMesh() {
   const t = new MeshBuilder();
   t.octahedron(0, 0, 0, 0.4, 1.8, hex(0x3fc8bc), 0.95);
   t.octahedron(0.42, -0.35, 0.15, 0.2, 1.6, hex(0xc8b8ff), 1.2);
   return t;
 }
+
 export function beaconBeamMesh() {
   const t = new MeshBuilder();
   t.cylinder(0, 0, 0, 0.45, 3.4, 48, 12, hex(0xffe4ae), 0.55); // beam widens as it sweeps
