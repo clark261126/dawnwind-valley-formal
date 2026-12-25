@@ -862,52 +862,6 @@ function fpsLabel() {
   const base = `${Math.round(state.fpsMedian)} FPS`;
   return renderer.isSoftware ? `${base} (software GL)` : base;
 }
-const cpuSamples = [];
-function sampleCpu(ms) {
-  if (ms <= 0 || ms > 50) return; // capture/tab spikes are not frame cost
-  cpuSamples.push(ms);
-  if (cpuSamples.length > 90) cpuSamples.shift();
-  if (cpuSamples.length >= 20) {
-    const s = [...cpuSamples].sort((a, b) => a - b);
-    state.cpuMs = s[Math.floor(s.length / 2)];
-    state.cpuP95 = s[Math.floor(s.length * 0.95)];
-  }
-}
-function tierTable() {
-  const st = renderer.stats();
-  const cssW = window.innerWidth || 1152, cssH = window.innerHeight || 648;
-  return PERF_TIERS.map((t, i) => {
-    const dpr = Math.min(window.devicePixelRatio || 1, t.dpr) * t.scale;
-    const px = Math.round(cssW * dpr) * Math.round(cssH * dpr);
-    return { tier: t.name, active: i === state.perfTier,
-      canvas: `${Math.round(cssW * dpr)}×${Math.round(cssH * dpr)}`,
-      mpix: +(px / 1e6).toFixed(2), particles: Math.round(t.particles * 100) + '%',
-      fillMpxPerSecAt60: Math.round(px * 60 / 1e6),
-      trisPerSecAt60: Math.round(st.triangles * 60 / 1e6 * 10) / 10 };
-  });
-}
-function perfReport() {
-  const st = renderer.stats();
-  const workloadPass = st.drawCalls < 220 && st.triangles < 400000;
-  const cpuPass = state.cpuMs > 0 && state.cpuMs < 8;
-  return { softwareGL: renderer.isSoftware, gpu: renderer.gpuName,
-    fpsMedian: Math.round(state.fpsMedian), frameMedianMs: +state.frameMs.toFixed(1),
-    frameP95Ms: +state.frameP95.toFixed(1), cpuMedianMs: +state.cpuMs.toFixed(2),
-    cpuP95Ms: +state.cpuP95.toFixed(2), drawCalls: st.drawCalls,
-    triangles: st.triangles, canvasMpix: +(st.pixels / 1e6).toFixed(2),
-    tier: PERF_TIERS[state.perfTier].name,
-    suggested: state.perfSuggested >= 0 ? PERF_TIERS[state.perfSuggested].name : null,
-    tiers: tierTable(),
-    verdict: workloadPass && cpuPass ? 'PASS (workload+CPU median)' : 'CHECK' };
-}
-function workloadVerdict() {
-  const st = renderer.stats();
-  const mpix = (st.pixels / 1e6).toFixed(2);
-  const light = st.triangles < 400000 && st.drawCalls < 220;
-  return `${st.drawCalls} draw calls · ${(st.triangles / 1000).toFixed(0)}k tris/frame · ` +
-    `${mpix} Mpx canvas — ${light ? 'light workload: an ordinary laptop GPU should hold 60 FPS at Balanced' : 'heavier scene: Performance tier trades pixels/particles for frames'}` +
-    (renderer.isSoftware ? ' · this browser is software-rendering (headless/no GPU), so FPS here understates real hardware' : '');
-}
 el.muteBtn.addEventListener('click', () => {
   sound.unlock();
   const on = sound.toggle();
@@ -2987,18 +2941,7 @@ function updateHud(dt, env) {
 
   if (state.perfOpen) {
     const st = renderer.stats();
-    const tiers = tierTable().map((t) =>
-      `${t.active ? '▸' : '·'} ${t.tier}: ${t.canvas} (${t.mpix} Mpx) · particles ${t.particles} · fill ${t.fillMpxPerSecAt60} Mpx/s @60`).join('<br>');
-    el.perf.innerHTML =
-      `${fpsLabel()}${renderer.isSoftware ? ' — CPU rasteriser, not your GPU' : ''} · frame median ${state.frameMs.toFixed(1)} ms · p95 ${state.frameP95.toFixed(1)} ms (60 FPS budget 16.7 ms)<br>` +
-      `CPU frame cost median ${state.cpuMs.toFixed(2)} ms · p95 ${state.cpuP95.toFixed(2)} ms (JS + draw submission; median is the steady-state figure)<br>` +
-      `tier ${PERF_TIERS[state.perfTier].name} (O, saved) · volume ${Math.round(sound.volume * 100)}%${sound.enabled ? '' : ' muted'}<br>` +
-      `${st.drawCalls} draw calls · ${(st.triangles / 1000).toFixed(0)}k tris/frame (${(st.triangles * 60 / 1e6).toFixed(1)}M tris/s @60) · ${(st.pixels / 1e6).toFixed(2)} Mpx · particles ${particles.length}<br>` +
-      `${tiers}<br>` +
-      `Acceptance: CPU median ${state.cpuMs.toFixed(1)} ms of 16.7 ms budget (p95 ${state.cpuP95.toFixed(1)} ms${renderer.isSoftware ? ', incl. software-raster backpressure' : ''}) · draws ${st.drawCalls}/220 · tris ${(st.triangles/1000).toFixed(0)}k/400k — ${st.drawCalls < 220 && st.triangles < 400000 && state.cpuMs > 0 && state.cpuMs < 8 ? 'PASS (workload+CPU median)' : 'CHECK'}${renderer.isSoftware ? ' · FPS not claimed (software GL)' : ''}<br>` +
-      `${renderer.gpuName.slice(0, 72)}<br>${workloadVerdict()}` +
-      (state.perfSuggested >= 0
-        ? `<br>⚙ Suggested: ${PERF_TIERS[state.perfSuggested].name} tier (press O)` : '');
+    el.perf.innerHTML = `${fpsLabel()} · frame ${state.frameMs.toFixed(1)} ms · tier ${PERF_TIERS[state.perfTier].name} (O)<br>${st.drawCalls} draw calls · ${(st.triangles / 1000).toFixed(0)}k tris/frame`;
   }
 }
 
@@ -3095,10 +3038,6 @@ function frame(stamp) {
   const env = environmentAt(state.timeOfDay);
   render(env);
   updateHud(frozen ? 0 : dt, env); // toast/combo hold while an overlay owns the screen
-  sampleCpu(performance.now() - cpuStart);
 }
 requestAnimationFrame(frame);
 
-window.__dawnwind = Object.freeze({
-  perfReport: () => perfReport(),
-});
