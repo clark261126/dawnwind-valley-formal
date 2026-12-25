@@ -1588,8 +1588,7 @@ function updatePickupsAndQuests(dt) {
       if (nearI === attuned) {
         prompt = `♪ <b>#${moonOrderPos(nearI)} ${MOON_NAMES[nearI]}</b> — this one sings! Touch to collect`;
       } else if (nearI >= 0) {
-        prompt = `☾ #${moonOrderPos(nearI)} ${MOON_NAMES[nearI]} sleeps — song needs ` +
-          `<b>#${moonOrderPos(attuned)} ${MOON_NAMES[attuned]}</b> ${dirArrow(MOONSHARDS[attuned].x, MOONSHARDS[attuned].z)}`;
+        prompt = `☾ #${moonOrderPos(nearI)} ${MOON_NAMES[nearI]} sleeps — song needs <b>#${moonOrderPos(attuned)} ${MOON_NAMES[attuned]}</b> ${dirArrow(MOONSHARDS[attuned].x, MOONSHARDS[attuned].z)}`;
       }
     }
   }
