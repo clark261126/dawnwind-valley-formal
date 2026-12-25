@@ -280,7 +280,6 @@ function linkProgram(gl, vertSrc, fragSrc) {
   return { prog, uniforms, attribs };
 }
 
-
 export class MeshBuilder {
   constructor() {
     this.pos = [];
@@ -480,7 +479,6 @@ export class MeshBuilder {
     };
   }
 }
-
 
 export class Renderer {
   constructor(canvas) {
@@ -724,4 +722,3 @@ export class Renderer {
     gl.deleteBuffer(mesh.col.buf);
   }
 }
-

@@ -14,20 +14,18 @@ import {
   dist2d,
 } from './math.js';
 
-
 export const PALETTE = {
-  grassLow: hex(0x527f46), grassHigh: hex(0x63964c), grassWarm: hex(0x8aa254), grassDry: hex(0xbdb45c),
-  meadowHigh: hex(0x50834b), forestFloor: hex(0x447e45), sand: hex(0xeed79f), sandWet: hex(0xcfa972),
+  grassLow: hex(0x5d8f4a), grassHigh: hex(0x6fa653), grassWarm: hex(0x8aa254), grassDry: hex(0xbdb45c),
+  meadowHigh: hex(0x50834b), forestFloor: hex(0x447e45), sand: hex(0xf7e3ac), sandWet: hex(0xa8d8c4),
   rock: hex(0x8e91a4), rockWarm: hex(0xa29c98), rockDark: hex(0x575c6e), snow: hex(0xf6f9fd),
   snowShade: hex(0xdde8f5), dirt: hex(0xb88b54), dirtCenter: hex(0xcda46e), plaza: hex(0xe1cda2),
   obsidian: hex(0x2c2c38), trunk: hex(0x7a5230), pine: hex(0x256b45), pineLight: hex(0x46a860),
   leaf: hex(0x4f9e4a), autumn: hex(0xe48a38), cream: hex(0xf5e8cc), plaster: hex(0xefd9b6),
   plasterWarm: hex(0xf2d2b0), roofRed: hex(0xb84a30), roofTeal: hex(0x2f7f8c), roofSlate: hex(0x4a5f8c),
   roofOchre: hex(0xcf7a2e), roofSage: hex(0x4a7a58), wood: hex(0x9a6b42), woodDark: hex(0x6b462a),
-  stone: hex(0xa8aabb), crystal: hex(0x7fe3e0), gold: hex(0xffc93c), lantern: hex(0xffa63e),
+  stone: hex(0xa8aabb), crystal: hex(0x7fe3e0), gold: hex(0xffc93c), lantern: hex(0xff8f1f),
   white: hex(0xffffff),
 };
-
 
 export const WATER_Y = 0.4;
 export const LAKE = { x: -74, z: -14, waterY: 2.1, radius: 27 };
@@ -188,13 +186,13 @@ function terrainColor(x, z, h) {
   const crestD = dist2d(x, z, 30, -116);
   c = mixColor(c, PALETTE.obsidian, smoothstep(30, 12, crestD) * 0.85);
 
-  const shoreSand = smoothstep(3.4, 1.3, h);
+  const shoreSand = smoothstep(4.8, 1.7, h);
   c = mixColor(c, PALETTE.sand, shoreSand);
-  c = mixColor(c, PALETTE.sandWet, smoothstep(1.4, 0.45, h) * 0.75);
+  c = mixColor(c, PALETTE.sandWet, smoothstep(1.9, 0.5, h) * 0.85);
   const lakeD = dist2d(x, z, LAKE.x, LAKE.z);
   const lakeShore = smoothstep(23, 17, lakeD) * smoothstep(4.2, 2.0, h);
   c = mixColor(c, PALETTE.sand, lakeShore * 0.72);
-  if (h < WATER_Y + 0.2) c = mixColor(c, hex(0x88aa8c), 0.52);
+  if (h < WATER_Y + 0.2) c = mixColor(c, hex(0x6fc4b8), 0.62);
 
   const pathD = distToPaths(x, z);
   if (h > 2.4) {
@@ -211,24 +209,16 @@ function terrainColor(x, z, h) {
 }
 
 function triVertexColors(b, a, bPt, cPt, ca, cb, cc) {
-  const ux = bPt[0] - a[0];
-  const uy = bPt[1] - a[1];
-  const uz = bPt[2] - a[2];
-  const vx = cPt[0] - a[0];
-  const vy = cPt[1] - a[1];
-  const vz = cPt[2] - a[2];
-  let nx = uy * vz - uz * vy;
-  let ny = uz * vx - ux * vz;
-  let nz = ux * vy - uy * vx;
-  const len = Math.hypot(nx, ny, nz) || 1;
-  nx /= len;
-  ny /= len;
-  nz /= len;
   const pts = [a, bPt, cPt];
   const cols = [ca, cb, cc];
   for (let i = 0; i < 3; i++) {
-    b.pos.push(pts[i][0], pts[i][1], pts[i][2]);
-    b.nor.push(nx, ny, nz);
+    const [x, y, z] = pts[i];
+    const e = 2.2;
+    const gx = (groundHeight(x + e, z) - groundHeight(x - e, z)) / (2 * e);
+    const gz = (groundHeight(x, z + e) - groundHeight(x, z - e)) / (2 * e);
+    const len = Math.hypot(gx, 1, gz) || 1;
+    b.pos.push(x, y, z);
+    b.nor.push(-gx / len, 1 / len, -gz / len);
     b.col.push(cols[i][0], cols[i][1], cols[i][2], 0);
   }
 }
@@ -274,7 +264,6 @@ function buildTerrain(b) {
     }
   }
 }
-
 
 function pineTree(rng, tall) {
   const t = new MeshBuilder();
@@ -470,7 +459,7 @@ function obsidianSpires(rng) {
     spire.cone(0, 0, 0, 0.9 + rng() * 1.1, hgt, 5,
       jitterColor(PALETTE.obsidian, rng, 0.16));
     spire.box(0.3, hgt * 0.4, 0.55, 0.16, hgt * 0.5, 0.1, hex(0xff7a33), 0.9);
-    t.place(spire, [Math.cos(a) * d, -0.4, Math.sin(a) * d], rng() * Math.PI,
+    t.place(spire, [Math.cos(a) * d, -0.9, Math.sin(a) * d], rng() * Math.PI,
       (rng() - 0.5) * 0.24, (rng() - 0.5) * 0.24);
   }
   const left = new MeshBuilder();
@@ -507,7 +496,6 @@ function fenceRun(length) {
   return t;
 }
 
-
 function scatterOK(x, z, rng) {
   const h = groundHeight(x, z);
   if (h < 2.2 || h > 40) return false;
@@ -530,10 +518,10 @@ export function buildStaticWorld() {
   buildTerrain(b);
 
   const sea = new MeshBuilder();
-  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x1c74ad), 0.22);
+  sea.disc(0, WATER_Y, -60, 330, 40, hex(0x1e8fc4), 0.3);
   b.add(sea, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
   const lake = new MeshBuilder();
-  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x2b9ec4), 0.22);
+  lake.disc(LAKE.x, LAKE.waterY, LAKE.z, LAKE.radius, 30, hex(0x35b6d8), 0.3);
   b.add(lake, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
   const villageY = groundHeight(VILLAGE.x, VILLAGE.z);
@@ -558,8 +546,8 @@ export function buildStaticWorld() {
   });
   const contactShadow = (x, z, r) => {
     const disc = new MeshBuilder();
-    disc.disc(0, 0, 0, r, 18, hex(0x2e5230));
-    b.place(disc, [x + r * 0.36, groundHeight(x, z) + 0.07, z + r * 0.22]);
+    disc.disc(0, 0, 0, r * 1.05, 18, hex(0x2a4a30));
+    b.place(disc, [x + r * 0.55, groundHeight(x, z) + 0.07, z + r * 0.34]);
   };
   for (const [hx, hz] of houseSpots) contactShadow(hx, hz, 5.3);
   contactShadow(-2, 33, 5.2);
@@ -603,7 +591,7 @@ export function buildStaticWorld() {
   b.place(lighthouse(), [-98, Math.max(groundHeight(-98, -96), 1.2), -96], 0.5);
   b.place(starspireTower(), [78, groundHeight(78, -56) - 0.2, -56], -0.4);
   b.place(runeCircle(rng), [66, groundHeight(66, 60), 60], 0);
-  b.place(obsidianSpires(rng), [30, groundHeight(30, -116) - 0.3, -116], 0.2);
+  b.place(obsidianSpires(rng), [30, groundHeight(30, -116) - 0.8, -116], 0.2);
   {
     const tx = 104;
     const tz = 66;
@@ -685,7 +673,7 @@ export function buildStaticWorld() {
     const s = 0.66 + rng() * 0.72;
     const gy = groundHeight(x, z);
     const shade = new MeshBuilder();
-    shade.disc(0, 0, 0, 2.25 * s, 12, hex(0x2e5230));
+    shade.disc(0, 0, 0, 2.35 * s, 12, hex(0x2a4a30));
     b.place(shade, [x + 0.5 * s, gy + 0.06, z + 0.3 * s]);
     b.place(tree, [x, gy - 0.15, z], rng() * Math.PI * 2,
       (rng() - 0.5) * 0.07, (rng() - 0.5) * 0.07, s);
@@ -700,7 +688,7 @@ export function buildStaticWorld() {
     if (h < 1.4 || distToPaths(x, z) < 2.6) continue;
     if (dist2d(x, z, VILLAGE.x, VILLAGE.z) < 18) continue;
     const dark = dist2d(x, z, 30, -116) < 34;
-    b.place(rock(rng, dark), [x, h - 0.25, z], rng() * Math.PI * 2,
+    b.place(rock(rng, dark), [x, h - 0.6, z], rng() * Math.PI * 2,
       (rng() - 0.5) * 0.4, 0, 0.5 + rng() * 1.9);
     placedRocks++;
   }
@@ -713,8 +701,8 @@ export function buildStaticWorld() {
     const h = groundHeight(x, z);
     if (h < 2.4 || h > 34 || slopeAt(x, z) > 0.9) continue;
     const tuft = new MeshBuilder();
-    const c = jitterColor(rng() < 0.5 ? PALETTE.grassLow : PALETTE.meadowHigh, rng, 0.12);
-    tuft.cone(0, 0, 0, 0.5, 0.44, 4, c);
+    const c = jitterColor(rng() < 0.5 ? hex(0x86b954) : hex(0x74aa4e), rng, 0.1);
+    tuft.cone(0, 0, 0, 0.55, 0.4, 4, c, 0.18);
     b.place(tuft, [x, h - 0.05, z], rng() * Math.PI, 0, 0, 0.8 + rng() * 0.9);
     tufts++;
   }
@@ -734,10 +722,8 @@ export function buildStaticWorld() {
     flowers++;
   }
 
-
   return b;
 }
-
 
 export function playerParts() {
   const skin = hex(0xf2c49b);
@@ -834,7 +820,7 @@ export function cloudMesh(rng) {
   const puffs = 4 + Math.floor(rng() * 3);
   for (let i = 0; i < puffs; i++) {
     t.sphere((i - puffs / 2) * 3.1 + rng() * 1.4, rng() * 0.55, (rng() - 0.5) * 3,
-      2.2 + rng() * 1.8, 5, 8, hex(0xffffff), 0.42, 0.55);
+      2.2 + rng() * 1.8, 5, 8, hex(0xf4f9ff), 0.58, 0.55);
   }
   return t;
 }
@@ -842,7 +828,6 @@ export function cloudMesh(rng) {
 export function shardMesh() {
   const t = new MeshBuilder();
   t.octahedron(0, 0, 0, 0.42, 1.65, PALETTE.gold, 1.15);
-  t.ring(0, -0.75, 0, 0.55, 0.68, 16, PALETTE.gold, 0.7);
   return t;
 }
 
@@ -877,7 +862,6 @@ export function moonshardMesh() {
   const t = new MeshBuilder();
   t.octahedron(0, 0, 0, 0.4, 1.8, hex(0x3fc8bc), 0.95);
   t.octahedron(0.42, -0.35, 0.15, 0.2, 1.6, hex(0xc8b8ff), 1.2);
-  t.ring(0, -0.8, 0, 0.6, 0.76, 18, hex(0x3fc8bc), 0.7);
   return t;
 }
 

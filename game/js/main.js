@@ -19,7 +19,6 @@ const gl = renderer.gl;
 const sound = new SoundKit();
 const rng = makeRng(777001);
 
-
 const staticMesh = buildStaticWorld().build(gl);
 const parts = playerParts();
 const playerMesh = {};
@@ -41,7 +40,6 @@ const shadowGl = discMesh(1, hex(0x10222e), 0).build(gl);
 const markerGl = (() => {
   const t = new MeshBuilder();
   t.octahedron(0, 0, 0, 0.55, 1.6, PALETTE.gold, 1.25);
-  t.ring(0, -1.5, 0, 1.5, 1.85, 22, PALETTE.gold, 0.8);
   return t.build(gl);
 })();
 
@@ -102,7 +100,6 @@ function buildSkyDome(top, horizon) {
   if (skyMesh) renderer.disposeMesh(skyMesh);
   skyMesh = b.build(gl);
 }
-
 
 function storedNumber(key) {
   try {
@@ -223,7 +220,6 @@ const camera = {
 const keys = new Set();
 let interactQueued = false;
 
-
 const particles = [];
 const PERF_TIERS = [
   { name: 'High', dpr: 1.75, scale: 1, particles: 1, ambient: 1, mapEvery: 1 },
@@ -304,13 +300,12 @@ for (let i = 0; i < 420; i++) {
   starDirs.push([Math.cos(a) * r, y, Math.sin(a) * r, 0.5 + rng()]);
 }
 
-
 const ENV_KEYS = [
   [0.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
-  [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffc06a), hex(0x86a8cc), hex(0x5a6a4c), 0.95],
-  [0.38, hex(0x3590dc), hex(0xf2e0ba), hex(0xffd98f), hex(0x94badd), hex(0x607452), 1.08],
-  [0.55, hex(0x2f8ad8), hex(0xd2e6ef), hex(0xffedb8), hex(0x9abfe0), hex(0x647a54), 1.12],
+  [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffb84e), hex(0x8fb0e0), hex(0x5f7a72), 1.05],
+  [0.38, hex(0x3590dc), hex(0xf6dcb0), hex(0xffcf7a), hex(0x9ab8e4), hex(0x647a68), 1.14],
+  [0.55, hex(0x2a94e0), hex(0xbfe3f2), hex(0xffedb8), hex(0xa8d4f0), hex(0x7a9a68), 1.12],
   [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
   [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62],
   [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
@@ -328,18 +323,18 @@ function environmentAt(t) {
   const sunAngle = (t - 0.25) * TAU;
   const elevation = Math.sin(sunAngle);
   const azimuth = Math.cos(sunAngle);
-  const sunDir = normalize3([azimuth * 0.82, Math.max(elevation, -0.55), -0.42]);
+  const sunDir = normalize3([azimuth * 0.82, Math.max(elevation * 0.85, -0.55), -0.42]);
   const night = smoothstep(0.06, -0.14, elevation);
   return {
     skyTop: mix(a[1], b[1]),
     fogColor: mix(a[2], b[2]),
-    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.66),
+    sunColor: scaleRgb(mix(a[3], b[3]), lerp(a[6], b[6], f) * 0.72),
     skyAmbient: scaleRgb(mix(a[4], b[4]), lerp(0.64, 0.82, night)),
     groundAmbient: scaleRgb(mix(a[5], b[5]), lerp(0.62, 0.78, night)),
     sunDir,
     elevation,
     night,
-    fogDensity: lerp(0.0013, 0.0021, night),
+    fogDensity: lerp(0.00105, 0.0021, night),
   };
 }
 
@@ -369,7 +364,6 @@ function phaseName(t) {
   if (t < 0.82) return 'Sunset';
   return 'Dusk';
 }
-
 
 const el = {
   hud: $('hud'),
@@ -670,7 +664,6 @@ function drawMap(canvasEl, base, labelled) {
   ctx.fillText('N', size - (labelled ? 22 : 15), labelled ? 20 : 14);
 }
 
-
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
@@ -923,7 +916,6 @@ el.muteBtn.addEventListener('click', () => {
 });
 applyPerfTier();
 
-
 function focusPos() {
   return roverState.active ? roverState.pos : player.pos;
 }
@@ -990,7 +982,6 @@ function finishRace() {
   sound.raceFinish();
   toast(`${medal} — ${formatTime(t)}.${bestNote}`, 5);
 }
-
 
 function allCollectionsDone() {
   return state.questIndex >= LANDMARKS.length
@@ -1732,8 +1723,6 @@ function updatePickupsAndQuests(dt) {
   void dt;
 }
 
-
-
 let MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5]; // activation sequence (indices); Encore/Daily reshuffle it
 function songOrderFor(seed) {
   const order = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -2344,7 +2333,6 @@ function drawRound2(env) {
   void focus;
 }
 
-
 const PAD_MESH = (() => {
   const t = new MeshBuilder();
   t.ring(0, 0.12, 0, 1.7, 2.35, 22, hex(0x2e8c8c), 0.75);
@@ -2557,8 +2545,6 @@ function drawToys(env) {
   void env;
 }
 
-
-
 function updateCamera(dt) {
   const focus = focusPos();
   const targetY = focus[1] + (roverState.active ? 1.7 : 1.85);
@@ -2612,7 +2598,6 @@ function updateCamera(dt) {
   }
   camera.fov = damp(camera.fov, 1.02 + speedBoost + fovKick, 7, dt);
 }
-
 
 function drawShadow(x, z, radius, heightAbove) {
   const gy = groundHeight(x, z);
@@ -2793,7 +2778,7 @@ function render(env) {
   const obT = onboardTarget();
   const step = obT || LANDMARKS[state.questIndex];
   if (step) {
-    const my = groundHeight(step.x, step.z) + 4.6 + Math.sin(state.time * 2.4) * 0.45;
+    const my = groundHeight(step.x, step.z) + 5.1 + Math.sin(state.time * 2.4) * 0.45;
     renderer.draw(markerGl, composeMatrix([step.x, my, step.z], state.time * 1.8, 0, 0),
       { alpha: 0.95 });
   }
@@ -2867,7 +2852,6 @@ function render(env) {
   drawPlayer();
   renderer.drawPoints(particleBuffer());
 }
-
 
 let hudTimer = 0;
 function updateHud(dt, env) {
@@ -3017,7 +3001,6 @@ function updateHud(dt, env) {
         ? `<br>⚙ Suggested: ${PERF_TIERS[state.perfSuggested].name} tier (press O)` : '');
   }
 }
-
 
 function ambientWorld(dt, env) {
   for (const cloud of clouds) {
