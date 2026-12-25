@@ -1,18 +1,6 @@
 
 import { MeshBuilder } from './gl.js';
-import {
-  clamp,
-  lerp,
-  smoothstep,
-  fbm,
-  valueNoise,
-  makeRng,
-  hex,
-  mixColor,
-  scaleColor,
-  jitterColor,
-  dist2d,
-} from './math.js';
+import { clamp, lerp, smoothstep, fbm, valueNoise, makeRng, hex, mixColor, scaleColor, jitterColor, dist2d } from './math.js';
 export const PALETTE = {
   grassLow: hex(0x5c9a46), grassHigh: hex(0x6fae4e), grassWarm: hex(0x8aa254), grassDry: hex(0xbdb45c),
   meadowHigh: hex(0x4f9450), forestFloor: hex(0x447e45), sand: hex(0xf9d98c), sandWet: hex(0xe8cf9a),
@@ -38,45 +26,29 @@ export const LANDMARKS = [
   { name: 'Elder Rowan', place: 'Dawnwind Village', x: 2, z: 34, quest: 'Return to Elder Rowan and tell the tale.', done: 'The village cheers. Dawnwind Valley is yours to roam, champion!' },
 ];
 export const THERMALS = [
-  { x: -40, z: 2, radius: 7, top: 46 },
-  { x: -52, z: -34, radius: 7, top: 44 },
-  { x: 62, z: -38, radius: 7, top: 52 },
-  { x: 16, z: -96, radius: 8, top: 58 },
+  { x: -40, z: 2, radius: 7, top: 46 }, { x: -52, z: -34, radius: 7, top: 44 },
+  { x: 62, z: -38, radius: 7, top: 52 }, { x: 16, z: -96, radius: 8, top: 58 },
   { x: 92, z: 44, radius: 7, top: 50 },
 ];
 export const GATES = [
-  { x: 0, z: 22 },
-  { x: -34, z: 6 },
-  { x: -58, z: -30 },
-  { x: -30, z: -66 },
-  { x: 14, z: -88 },
-  { x: 52, z: -70 },
-  { x: 72, z: -24 },
-  { x: 40, z: 18 },
+  { x: 0, z: 22 }, { x: -34, z: 6 },
+  { x: -58, z: -30 }, { x: -30, z: -66 },
+  { x: 14, z: -88 }, { x: 52, z: -70 },
+  { x: 72, z: -24 }, { x: 40, z: 18 },
 ];
 export const SHARDS = [
-  { x: -12, z: 48, lift: 1.6 },
-  { x: -36, z: 16, lift: 3.2 },
-  { x: LAKE.x + 6, z: LAKE.z - 4, lift: 4.5 },
-  { x: -96, z: -88, lift: 2.2 },
-  { x: -58, z: -58, lift: 6.0 },
-  { x: 78, z: -56, lift: 9.5 },
-  { x: 96, z: -20, lift: 2.0 },
-  { x: 66, z: 60, lift: 3.4 },
-  { x: 92, z: 84, lift: 2.4 },
-  { x: 30, z: -116, lift: 5.0 },
-  { x: -18, z: -84, lift: 7.0 },
-  { x: 18, z: 96, lift: 2.6 },
+  { x: -12, z: 48, lift: 1.6 }, { x: -36, z: 16, lift: 3.2 },
+  { x: LAKE.x + 6, z: LAKE.z - 4, lift: 4.5 }, { x: -96, z: -88, lift: 2.2 },
+  { x: -58, z: -58, lift: 6.0 }, { x: 78, z: -56, lift: 9.5 },
+  { x: 96, z: -20, lift: 2.0 }, { x: 66, z: 60, lift: 3.4 },
+  { x: 92, z: 84, lift: 2.4 }, { x: 30, z: -116, lift: 5.0 },
+  { x: -18, z: -84, lift: 7.0 }, { x: 18, z: 96, lift: 2.6 },
 ];
 export const MOONSHARDS = [
-  { x: -34, z: 44, lift: 2.0 },   // west meadow, first easy find
-  { x: LAKE.x + 14, z: LAKE.z + 16, lift: 2.4 }, // Mirror Lake shore
-  { x: -98, z: -88, lift: 3.0 },  // below the lighthouse
-  { x: 66, z: 52, lift: 2.6 },    // Mistwood edge
-  { x: 84, z: -44, lift: 3.2 },   // Starspire slope
-  { x: 30, z: -108, lift: 3.4 },  // Obsidian approach
-  { x: -58, z: 74, lift: 2.2 },   // south-west highland
-  { x: 104, z: 66, lift: 2.8 },   // Emberfall Terrace
+  { x: -34, z: 44, lift: 2.0 },   // west meadow, first easy find { x: LAKE.x + 14, z: LAKE.z + 16, lift: 2.4 }, // Mirror Lake shore
+  { x: -98, z: -88, lift: 3.0 },  // below the lighthouse { x: 66, z: 52, lift: 2.6 },    // Mistwood edge
+  { x: 84, z: -44, lift: 3.2 },   // Starspire slope { x: 30, z: -108, lift: 3.4 },  // Obsidian approach
+  { x: -58, z: 74, lift: 2.2 },   // south-west highland { x: 104, z: 66, lift: 2.8 },   // Emberfall Terrace
 ];
 const PATHS = [
   [[0, 52], [0, 30], [-18, 14], [-44, 0], [-62, -8]],
