@@ -1668,9 +1668,7 @@ function attunedMoonIndex() {
   for (const i of MOON_ORDER) if (!state.moonTaken.has(i)) return i;
   return -1;
 }
-const MOON_NAMES = ['West Meadow', 'Mirror Lake Shore', 'Lighthouse Foot',
-  'Mistwood Edge', 'Starspire Slope', 'Obsidian Approach',
-  'South-West Highland', 'Emberfall Terrace'];
+const MOON_NAMES = ['West Meadow', 'Mirror Lake Shore', 'Lighthouse Foot', 'Mistwood Edge', 'Starspire Slope', 'Obsidian Approach', 'South-West Highland', 'Emberfall Terrace'];
 const moonOrderPos = (i) => MOON_ORDER.indexOf(i) + 1;
 const wrongShardCool = {};
 function dirArrow(tx, tz) {
@@ -1735,26 +1733,22 @@ function villagerMesh(robe, hat) {
 const VILLAGERS = [
   { name: 'Mira the Baker', mesh: villagerMesh(hex(0xc85a7a), hex(0xf2c14e)),
     route: [[-8, 44], [4, 46], [10, 38], [0, 32]], seg: 0, t: 0.2, pos: [-8, 0, 44], heading: 0, talked: 0,
-    lines: ['Fresh rolls at dawn, traveller. The windmill flour makes them sing.',
-      'At night I leave a lantern out — for the fireflies, mostly.'],
+    lines: ['Fresh rolls at dawn, traveller. The windmill flour makes them sing.', 'At night I leave a lantern out — for the fireflies, mostly.'],
     hint: 'Mira: "A moonshard sleeps in the west meadow. It hums when you near it — follow the pitch!"',
     story: 'Mira: "Rowan planted the great oak the year the bay froze. He still talks to it." +40' },
   { name: 'Tom the Fisher', mesh: villagerMesh(hex(0x3a7ca8), hex(0xe0643a)),
     route: [[-52, 6], [-40, -2], [-58, -18], [-46, 12]], seg: 1, t: 0.5, pos: [-46, 0, 0], heading: 0, talked: 0,
-    lines: ['Mirror Lake is calmest just after the Moondial turns to dawn.',
-      'Saw a shooting star over the bay last night. Made a wish.'],
+    lines: ['Mirror Lake is calmest just after the Moondial turns to dawn.', 'Saw a shooting star over the bay last night. Made a wish.'],
     hint: 'Tom: "One moonshard glows on the Mirror Lake shore. The lighthouse beam points the way."',
     story: 'Tom: "The crystal on the isle hums in B-flat. Tap it with E and listen." +40' },
   { name: 'Wren the Kite-Kid', mesh: villagerMesh(hex(0x3f9e5f), hex(0x9a5fc0)),
     route: [[14, 52], [22, 44], [12, 36], [4, 50]], seg: 2, t: 0.1, pos: [14, 0, 52], heading: 0, talked: 0,
-    lines: ['Race you to the windmill! …Okay, maybe after lunch.',
-      'Thermals are just sky-stairs. Everyone knows that.'],
+    lines: ['Race you to the windmill! …Okay, maybe after lunch.', 'Thermals are just sky-stairs. Everyone knows that.'],
     hint: 'Wren: "The attuned moonshard sparkles BIGGER than the others. Collect them in song order!"',
     story: 'Wren: "I tied a bell to the balloon rope. Press E at the mooring post!" +40' },
   { name: 'Old Bram', mesh: villagerMesh(hex(0x8a5a33), hex(0x2e3a4a)),
     route: [[-30, 22], [-38, 14], [-28, 8], [-20, 18]], seg: 0, t: 0.7, pos: [-30, 0, 22], heading: 0, talked: 0,
-    lines: ['Windmill sails creak a warning before storms. Give her a spin with E.',
-      'Full moon makes the shards generous. Turn the Moondial, count the days.'],
+    lines: ['Windmill sails creak a warning before storms. Give her a spin with E.', 'Full moon makes the shards generous. Turn the Moondial, count the days.'],
     hint: 'Bram: "Resonance, lad: gather the singing shard, then the next before the song fades."',
     story: 'Bram: "I rang the lighthouse foghorn in the great fog of… eh, press E there yourself." +40' },
 ];
