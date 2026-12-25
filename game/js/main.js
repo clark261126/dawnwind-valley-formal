@@ -11,14 +11,12 @@ import {
   windmillBlades, discMesh, beaconBeamMesh,
 } from './world.js';
 import { SoundKit } from './audio.js';
-
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
 const renderer = new Renderer(canvas);
 const gl = renderer.gl;
 const sound = new SoundKit();
 const rng = makeRng(777001);
-
 const staticMesh = buildStaticWorld().build(gl);
 const parts = playerParts();
 const playerMesh = {};
@@ -42,7 +40,6 @@ const markerGl = (() => {
   t.octahedron(0, 0, 0, 0.55, 1.6, PALETTE.gold, 1.25);
   return t.build(gl);
 })();
-
 const balloons = [
   { mesh: balloonMesh(hex(0xe0643a), PALETTE.cream).build(gl), cx: -60, cz: -70, r: 55, h: 44, speed: 0.021, phase: 0.55 },
   { mesh: balloonMesh(hex(0x3a8a8c), hex(0xf2c14e)).build(gl), cx: 55, cz: -20, r: 70, h: 63, speed: -0.016, phase: 2.4 },
@@ -59,7 +56,6 @@ for (let i = 0; i < 11; i++) {
     drift: 0.7 + rng() * 0.9,
   });
 }
-
 function buildSkyDome() {
   const b = new MeshBuilder();
   const rings = 9;
@@ -88,7 +84,6 @@ function buildSkyDome() {
   return b.build(gl);
 }
 const skyMesh = buildSkyDome();
-
 function storedNumber(key) {
   try {
     const raw = localStorage.getItem(key);
@@ -97,7 +92,6 @@ function storedNumber(key) {
     return Number.isFinite(v) && v > 0 ? v : 0;
   } catch (e) { return 0; }
 }
-
 const state = {
   time: 0,
   timeOfDay: 0.35,
@@ -140,7 +134,6 @@ const state = {
   routeToy: null, routeBonuses: 0, routeClaimedFor: -1,
   stylePeak: 0, dialTurns: 0,
 };
-
 const player = {
   pos: [SPAWN.x, groundHeight(SPAWN.x, SPAWN.z), SPAWN.z],
   velY: 0,
@@ -159,7 +152,6 @@ const player = {
   impulseZ: 0,
   padAir: false,
 };
-
 const roverState = {
   active: false,
   pos: [15, groundHeight(15, 45), 45],
@@ -178,7 +170,6 @@ const roverState = {
   grounded: true,
   airTime: 0,
 };
-
 const race = {
   active: false,
   gateIndex: 0,
@@ -186,7 +177,6 @@ const race = {
   elapsed: 0,
   best: storedNumber('dawnwind-best'),
 };
-
 const camera = {
   yaw: 0.05,
   pitch: -0.1,
@@ -195,10 +185,8 @@ const camera = {
   shake: 0,
   pos: [0, 20, 80],
 };
-
 const keys = new Set();
 let interactQueued = false;
-
 const particles = [];
 const PERF_TIERS = [
   { name: 'High', dpr: 1.75, scale: 1, particles: 1, ambient: 1, mapEvery: 1 },
@@ -235,7 +223,6 @@ function spawnParticles(x, y, z, count, color, opts = {}) {
   }
   if (particles.length > 2600) particles.splice(0, particles.length - 2600);
 }
-
 function updateParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
@@ -253,7 +240,6 @@ function updateParticles(dt) {
     p.z += p.vz * dt;
   }
 }
-
 function particleBuffer() {
   const out = new Float32Array(particles.length * 8);
   particles.forEach((p, i) => {
@@ -270,7 +256,6 @@ function particleBuffer() {
   });
   return out;
 }
-
 const starDirs = [];
 for (let i = 0; i < 420; i++) {
   const a = rng() * TAU;
@@ -278,7 +263,6 @@ for (let i = 0; i < 420; i++) {
   const r = Math.sqrt(1 - y * y);
   starDirs.push([Math.cos(a) * r, y, Math.sin(a) * r, 0.5 + rng()]);
 }
-
 const ENV_KEYS = [
   [0.00, hex(0x101f42), hex(0x27395e), hex(0xaec6ea), hex(0x42598a), hex(0x2b3d42), 0.22],
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
@@ -291,7 +275,6 @@ const ENV_KEYS = [
   [0.94, hex(0x101f42), hex(0x27395e), hex(0xaec6ea), hex(0x42598a), hex(0x2b3d42), 0.22],
   [1.00, hex(0x101f42), hex(0x27395e), hex(0xaec6ea), hex(0x42598a), hex(0x2b3d42), 0.22],
 ];
-
 function environmentAt(t) {
   let i = 0;
   while (i < ENV_KEYS.length - 2 && ENV_KEYS[i + 1][0] < t) i++;
@@ -316,16 +299,13 @@ function environmentAt(t) {
     fogDensity: lerp(0.00046, 0.0016, night),
   };
 }
-
 function normalize3(v) {
   const len = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / len, v[1] / len, v[2] / len];
 }
-
 function scaleRgb(c, k) {
   return [c[0] * k, c[1] * k, c[2] * k];
 }
-
 const TIME_PRESETS = [
   { t: 0.35, label: 'Crisp morning' },
   { t: 0.55, label: 'Bright noon' },
@@ -333,7 +313,6 @@ const TIME_PRESETS = [
   { t: 0.96, label: 'Starlit night' },
 ];
 let presetIndex = 0;
-
 function phaseName(t) {
   if (t < 0.24 || t > 0.88) return 'Night';
   if (t < 0.34) return 'Dawn';
@@ -343,7 +322,6 @@ function phaseName(t) {
   if (t < 0.82) return 'Sunset';
   return 'Dusk';
 }
-
 const el = {
   hud: $('hud'),
   place: $('placeName'),
@@ -379,7 +357,6 @@ const el = {
   minimap: $('minimap'),
   bigmap: $('bigmap'),
 };
-
 {
   const labels = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   let html = '';
@@ -392,7 +369,6 @@ const el = {
   el.songPips.innerHTML = Array.from({ length: 8 }, (_, i) =>
     `<div class="songPip">${i + 1}</div>`).join('');
 }
-
 let pendingToast = null;
 function showToast(message, seconds) {
   wakeHud();
@@ -409,7 +385,6 @@ function toast(message, seconds = 3.6, priority = 1) {
   }
   showToast(message, seconds);
 }
-
 function awardCombo(points, label) {
   if (state.comboTimer > 0) state.combo = Math.min(state.combo + 1, 5);
   else state.combo = 1;
@@ -421,14 +396,12 @@ function awardCombo(points, label) {
     : `${label} +${gained}`;
   el.combo.classList.add('show');
 }
-
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) seconds = 0;
   const m = Math.floor(seconds / 60);
   const s = seconds - m * 60;
   return `${m}:${s.toFixed(1).padStart(4, '0')}`;
 }
-
 const REGIONS = [
   { name: 'Dawnwind Village', x: VILLAGE.x, z: VILLAGE.z, r: 34 },
   { name: 'Mirror Lake', x: LAKE.x, z: LAKE.z, r: 36 },
@@ -441,7 +414,6 @@ const REGIONS = [
   { name: 'Snowpeak', x: 118, z: -118, r: 55 },
   { name: 'Emberfall Terrace', x: 104, z: 66, r: 30 },
 ];
-
 function placeNameAt(x, z) {
   let best = null;
   let bestD = 1e9;
@@ -454,7 +426,6 @@ function placeNameAt(x, z) {
   }
   return best ? best.name : 'Dawnwind Valley';
 }
-
 function renderMapBase(size) {
   const c = document.createElement('canvas');
   c.width = size;
@@ -482,13 +453,11 @@ function renderMapBase(size) {
 }
 const minimapBase = renderMapBase(156);
 const bigmapBase = renderMapBase(520);
-
 function drawMap(canvasEl, base, labelled) {
   const ctx = canvasEl.getContext('2d');
   const size = canvasEl.width;
   ctx.drawImage(base, 0, 0);
   const toPx = (wx, wz) => [(wx / 460 + 0.5) * size, (wz / 460 + 0.5) * size];
-
   ctx.fillStyle = '#f2b63c';
   SHARDS.forEach((s, i) => {
     if (state.shardsTaken.has(i)) return;
@@ -641,7 +610,6 @@ function drawMap(canvasEl, base, labelled) {
   ctx.font = `900 ${labelled ? 15 : 11}px sans-serif`;
   ctx.fillText('N', size - (labelled ? 22 : 15), labelled ? 20 : 14);
 }
-
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
@@ -743,7 +711,6 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
-
 let dragging = false;
 let lastMouse = [0, 0];
 canvas.addEventListener('mousedown', (e) => {
@@ -778,7 +745,6 @@ canvas.addEventListener('touchmove', (e) => {
   camera.pitch = clamp(camera.pitch - (t.clientY - lastMouse[1]) * 0.005, -1.25, 0.85);
   lastMouse = [t.clientX, t.clientY];
 }, { passive: true });
-
 function inputAxes() {
   let x = 0;
   let z = 0;
@@ -788,10 +754,8 @@ function inputAxes() {
   if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
   return { x, z };
 }
-
 const sprinting = () => keys.has('ShiftLeft') || keys.has('ShiftRight');
 const spaceHeld = () => keys.has('Space');
-
 function syncSettingsUi() {
   el.muteBtn.textContent = sound.enabled && sound.volume > 0 ? '🔊' : '🔇';
 }
@@ -835,11 +799,9 @@ el.muteBtn.addEventListener('click', () => {
   toast(on ? 'Sound on' : 'Muted');
 });
 applyPerfTier();
-
 function focusPos() {
   return roverState.active ? roverState.pos : player.pos;
 }
-
 function toggleRover() {
   if (roverState.active) {
     roverState.active = false;
@@ -870,7 +832,6 @@ function toggleRover() {
   sound.summon();
   toast('Rover ready! W/S drive · Space drift · Shift nitro');
 }
-
 function toggleRace() {
   if (race.active) {
     race.active = false;
@@ -886,7 +847,6 @@ function toggleRace() {
   sound.raceStart();
   toast('Grand Prix! Chase the gold gates — 8 to the finish.');
 }
-
 function finishRace() {
   race.active = false;
   el.raceCard.classList.remove('show');
@@ -902,13 +862,11 @@ function finishRace() {
   sound.raceFinish();
   toast(`${medal} — ${formatTime(t)}.${bestNote}`, 5);
 }
-
 function allCollectionsDone() {
   return state.questIndex >= LANDMARKS.length
     && state.shardsTaken.size >= SHARDS.length
     && state.moonTaken.size >= MOONSHARDS.length;
 }
-
 function maybeShowEnding() {
   if (state.endingShown || !allCollectionsDone()) return;
   state.endingShown = true;
@@ -940,7 +898,6 @@ function maybeShowEnding() {
     `<br>Press N for an Encore run — new song order, run timer, rotating modifier.`;
   $('endingOverlay').classList.add('show');
 }
-
 function closeEnding(restart) {
   $('endingOverlay').classList.remove('show');
   if (restart) startEncore();
@@ -1068,10 +1025,8 @@ function startEncore() {
   sound.questDone();
   wakeHud();
 }
-
 $('endingRoam').addEventListener('click', () => closeEnding(false));
 $('endingRestart').addEventListener('click', () => closeEnding(true));
-
 function completeQuestStep() {
   const step = LANDMARKS[state.questIndex];
   if (!step) return;
@@ -1088,13 +1043,11 @@ function completeQuestStep() {
     maybeShowEnding();
   }
 }
-
 function updatePlayer(dt) {
   const axes = inputAxes();
   const feetY = player.pos[1];
   player.coyote = player.grounded ? 0.12 : Math.max(0, player.coyote - dt);
   player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
-
   const wantGlide = !player.grounded && spaceHeld() && player.velY < 2.5 && player.airTime > 0.22;
   if (wantGlide && !player.gliding) {
     player.gliding = true;
@@ -1102,7 +1055,6 @@ function updatePlayer(dt) {
     sound.glideOpen();
   }
   if (!spaceHeld()) player.gliding = false;
-
   if (player.gliding) {
     const turn = -axes.x * 1.15 * dt;
     player.heading += turn;
@@ -1170,7 +1122,6 @@ function updatePlayer(dt) {
       player.pos[0] += dir[0] * player.speed2d * dt * (mLen > 0.01 || !player.grounded ? 1 : 0);
       player.pos[2] += dir[1] * player.speed2d * dt * (mLen > 0.01 || !player.grounded ? 1 : 0);
     }
-
     if (player.impulseX || player.impulseZ) {
       player.pos[0] += player.impulseX * dt;
       player.pos[2] += player.impulseZ * dt;
@@ -1195,13 +1146,11 @@ function updatePlayer(dt) {
     player.pos[1] += player.velY * dt;
     sound.setWind(0.12);
   }
-
   const r = Math.hypot(player.pos[0], player.pos[2]);
   if (r > 235) {
     player.pos[0] *= 235 / r;
     player.pos[2] *= 235 / r;
   }
-
   const newGround = groundHeight(player.pos[0], player.pos[2]);
   const floorY = Math.max(newGround, WATER_Y - 0.4);
   if (player.pos[1] <= floorY) {
@@ -1228,7 +1177,6 @@ function updatePlayer(dt) {
     player.grounded = false;
     player.airTime += dt;
   }
-
   if (player.grounded && player.speed2d > 0.6) {
     player.runPhase += dt * player.speed2d * 1.55;
     player.stepAcc += player.speed2d * dt;
@@ -1239,11 +1187,9 @@ function updatePlayer(dt) {
   }
   player.squash = damp(player.squash, 0, 9, dt);
 }
-
 function updateRover(dt) {
   const axes = inputAxes();
   const r = roverState;
-
   const nitroOn = sprinting() && r.nitro > 0.02 && axes.z > 0;
   if (nitroOn) {
     r.nitro = Math.max(0, r.nitro - dt * 0.32);
@@ -1255,7 +1201,6 @@ function updateRover(dt) {
   } else {
     r.nitro = Math.min(1, r.nitro + dt * 0.055);
   }
-
   const maxSpeed = nitroOn ? 34 : 24;
   const accel = axes.z > 0 ? 15 : axes.z < 0 ? (r.speed > 0.5 ? -26 : -9) : 0;
   r.speed += accel * dt;
@@ -1265,7 +1210,6 @@ function updateRover(dt) {
     r.speed += 17 * dt;
   }
   r.speed = clamp(r.speed, -9, maxSpeed + (r.turboTimer > 0 ? 9 : 0));
-
   const steerTarget = -axes.x;
   r.steer = damp(r.steer, steerTarget, 8, dt);
   const speedRatio = clamp(Math.abs(r.speed) / 24, 0, 1);
@@ -1307,7 +1251,6 @@ function updateRover(dt) {
   }
   const turnRate = r.steer * (0.55 + speedRatio * 0.85) * (r.drifting ? 1.45 : 1);
   if (r.grounded) r.heading += turnRate * dt * Math.sign(r.speed || 1) * clamp(Math.abs(r.speed) / 6, 0, 1);
-
   const dir = [Math.sin(r.heading), Math.cos(r.heading)];
   r.pos[0] += dir[0] * r.speed * dt;
   r.pos[2] += dir[1] * r.speed * dt;
@@ -1317,7 +1260,6 @@ function updateRover(dt) {
     r.pos[2] *= 235 / rr;
     r.speed *= 0.6;
   }
-
   const newGround = groundHeight(r.pos[0], r.pos[2]);
   if (r.grounded) {
     const climb = (newGround - r.pos[1]) / Math.max(dt, 1e-4);
@@ -1349,12 +1291,10 @@ function updateRover(dt) {
   r.suspVel += (-115 * r.suspY - 13 * r.suspVel) * dt;
   r.suspY = clamp(r.suspY + r.suspVel * dt, -0.34, 0.24);
   r.wheelSpin += (r.speed / 0.46) * dt;
-
   sound.setEngine(true, speedRatio);
   sound.setWind(0.15 + speedRatio * 0.55);
   camera.shake = Math.max(camera.shake, nitroOn ? 0.12 : 0);
 }
-
 function activateResonance(x, y, z, boosted) {
   state.activation = { t: 0, level: state.resonance, boosted, x, y, z };
   sound.resonanceBurst(state.resonance, boosted);
@@ -1380,7 +1320,6 @@ function activateResonance(x, y, z, boosted) {
   el.songCard.classList.add('pulse');
   wakeHud();
 }
-
 const ONBOARD_STEPS = [
   { label: '① Bounce!', text: 'Run to the red bounce mushroom',
     x: 16, z: 60, done: () => state.padLaunches > 0 },
@@ -1422,11 +1361,9 @@ function updateOnboard(dt) {
     awardCombo(120, 'FIRST 90 SECONDS');
   }
 }
-
 function updatePickupsAndQuests(dt) {
   const focus = focusPos();
   const focusY = focus[1] + 1.1;
-
   SHARDS.forEach((s, i) => {
     if (state.shardsTaken.has(i)) return;
     const sy = groundHeight(s.x, s.z) + s.lift;
@@ -1445,7 +1382,6 @@ function updatePickupsAndQuests(dt) {
       if (n === 4) roverState.nitro = 1;
     }
   });
-
   const nightAmt = environmentAt(state.timeOfDay).night;
   if (nightAmt > 0.55) {
     const attuned = attunedMoonIndex();
@@ -1524,7 +1460,6 @@ function updatePickupsAndQuests(dt) {
       }
     });
   }
-
   if (race.active) {
     race.elapsed = state.time - race.startAt;
     const gate = GATES[race.gateIndex];
@@ -1539,7 +1474,6 @@ function updatePickupsAndQuests(dt) {
       if (race.gateIndex >= GATES.length) finishRace();
     }
   }
-
   const step = LANDMARKS[state.questIndex];
   let prompt = '';
   if (step) {
@@ -1627,7 +1561,6 @@ function updatePickupsAndQuests(dt) {
   el.prompt.innerHTML = prompt;
   el.prompt.classList.toggle('show', Boolean(prompt));
 }
-
 let MOON_ORDER = [0, 3, 1, 6, 4, 7, 2, 5]; // activation sequence (indices); Encore/Daily reshuffle it
 function songOrderFor(seed) {
   const order = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -1685,7 +1618,6 @@ function dirArrow(tx, tz) {
   const arrows = ['↑', '↖', '←', '↙', '↓', '↘', '→', '↗'];
   return arrows[Math.round(((ang / TAU) % 1 + 1) % 1 * 8) % 8];
 }
-
 const DIAL_STOPS = [
   { t: 0.33, label: 'Dawn' }, { t: 0.55, label: 'Noon' },
   { t: 0.78, label: 'Dusk' }, { t: 0.96, label: 'Night' },
@@ -1721,7 +1653,6 @@ function turnMoondial(dial) {
     (ph.name === 'Full Moon' ? ': moonshards sing louder, resonance lasts longer!' : ''), 5);
   wakeHud();
 }
-
 function villagerMesh(robe, hat) {
   const t = new MeshBuilder();
   t.cone(0, 0, 0, 0.52, 1.55, 8, robe);
@@ -1802,7 +1733,6 @@ function dialogueChoice(n) {
   }
   wakeHud();
 }
-
 const CRATES = [
   { x: -6, z: 47, tilt: 0, vel: 0, cool: 0 }, { x: -4.8, z: 47.4, tilt: 0, vel: 0, cool: 0 },
   { x: 12, z: 33, tilt: 0, vel: 0, cool: 0 }, { x: 13.2, z: 33.6, tilt: 0, vel: 0, cool: 0 },
@@ -1881,19 +1811,16 @@ function pokeObject(id) {
   }
   wakeHud();
 }
-
 let flock = null;
 let flockTimer = 14;
 let starTimer = 9;
 let shootingStar = null;
-
 let hudIdleTimer = 0;
 let lastRegion = '';
 function wakeHud() {
   hudIdleTimer = 0;
   document.body.classList.remove('hud-idle');
 }
-
 const STYLE_RANKS = ['D', 'C', 'B', 'A', 'S'];
 function stylePoints() {
   return state.combo * 2 + state.resonance * 2 + state.boostedCollects
@@ -2022,7 +1949,6 @@ function updateMastery(dt, env) {
     wakeHud();
   }
 }
-
 function updateRound2(dt, env) {
   updateMastery(dt, env);
   if (state.timeShift) {
@@ -2062,7 +1988,6 @@ function updateRound2(dt, env) {
       }
     }
   }
-
   const focus = focusPos();
   for (const v of VILLAGERS) {
     const d = dist2d(focus[0], focus[2], v.pos[0], v.pos[2]);
@@ -2087,7 +2012,6 @@ function updateRound2(dt, env) {
     if (d > 9) v.waved = false;
     v.pos[1] = groundHeight(v.pos[0], v.pos[2]);
   }
-
   for (const c of CRATES) {
     c.cool = Math.max(0, c.cool - dt);
     const d = dist2d(focus[0], focus[2], c.x, c.z);
@@ -2102,7 +2026,6 @@ function updateRound2(dt, env) {
     c.vel += (-26 * c.tilt - 4.5 * c.vel) * dt;
     c.tilt = clamp(c.tilt + c.vel * dt, -0.5, 0.9);
   }
-
   flockTimer -= dt;
   if (!flock && flockTimer <= 0 && env.night < 0.4) {
     flock = { x: -240, y: 52 + rng() * 18, z: -60 + rng() * 120, vx: 17 };
@@ -2122,7 +2045,6 @@ function updateRound2(dt, env) {
     shootingStar.t += dt;
     if (shootingStar.t > 1.1) shootingStar = null;
   }
-
   hudIdleTimer += dt;
   const region = placeNameAt(focus[0], focus[2]);
   if (region !== lastRegion) { lastRegion = region; wakeHud(); }
@@ -2131,7 +2053,6 @@ function updateRound2(dt, env) {
   if (busy) wakeHud();
   else if (hudIdleTimer > 7) document.body.classList.add('hud-idle');
 }
-
 function drawRound2(env) {
   for (const dial of DIALS) {
     const gy = groundHeight(dial.x, dial.z);
@@ -2231,7 +2152,6 @@ function drawRound2(env) {
     renderer.drawPoints(pts);
   }
 }
-
 const PAD_MESH = (() => {
   const t = new MeshBuilder();
   t.ring(0, 0.12, 0, 1.7, 2.35, 22, hex(0x2e8c8c), 0.75);
@@ -2289,7 +2209,6 @@ const BOOST_RINGS = [
   { x: 95, z: 59, lift: 18, yaw: 1.1, name: 'Terrace Ring' },
   { x: 8, z: -84, lift: 22, yaw: 0, name: 'Bay Ring' },
 ].map((p) => ({ ...p, cool: 0, flash: 0 }));
-
 function launchFromPad(pad) {
   const gy = groundHeight(pad.x, pad.z);
   pad.cool = 0.9;
@@ -2330,7 +2249,6 @@ function launchFromPad(pad) {
   routeBonusCheck(pad.name);
   wakeHud();
 }
-
 function updateToys(dt) {
   const focus = focusPos();
   for (const pad of JUMP_PADS) {
@@ -2410,7 +2328,6 @@ function updateToys(dt) {
     }
   }
 }
-
 function drawToys() {
   for (const pad of JUMP_PADS) {
     const gy = groundHeight(pad.x, pad.z);
@@ -2440,19 +2357,16 @@ function drawToys() {
       { alpha: 0.92, doubleSide: true });
   }
 }
-
 function updateCamera(dt) {
   const focus = focusPos();
   const targetY = focus[1] + (roverState.active ? 1.7 : 1.85);
   const target = [focus[0], targetY, focus[2]];
-
   if (roverState.active && !state.aerial) {
     if (!dragging && document.pointerLockElement !== canvas) {
       const behind = roverState.heading + Math.PI;
       camera.yaw = angleDamp(camera.yaw, behind, 1.1, dt);
     }
   }
-
   const dist = state.aerial ? 52 : camera.dist;
   const pitch = state.aerial ? -0.28 : camera.pitch; // oblique aerial: sky and bay stay in frame
   const fwd = forwardFromYawPitch(camera.yaw, pitch);
@@ -2473,7 +2387,6 @@ function updateCamera(dt) {
     if (py < minY) eye[1] += (minY - py) / t;
   }
   eye[1] = Math.max(eye[1], groundHeight(eye[0], eye[2]) + 0.7);
-
   camera.shake = Math.max(0, camera.shake - dt * 1.8);
   if (camera.shake > 0.01) {
     eye[0] += (rng() - 0.5) * camera.shake * 0.35;
@@ -2481,7 +2394,6 @@ function updateCamera(dt) {
   }
   camera.pos = eye;
   camera.viewPitch = pitch;
-
   const speedBoost = roverState.active
     ? clamp(Math.abs(roverState.speed) / 34, 0, 1) * 0.16
     : player.gliding ? clamp(player.glideSpeed / 30, 0, 1) * 0.1 : 0;
@@ -2494,7 +2406,6 @@ function updateCamera(dt) {
   }
   camera.fov = damp(camera.fov, 1.02 + speedBoost + fovKick, 7, dt);
 }
-
 function drawShadow(x, z, radius, heightAbove) {
   const gy = groundHeight(x, z);
   const shrink = clamp(1 - heightAbove / 26, 0.35, 1);
@@ -2503,7 +2414,6 @@ function drawShadow(x, z, radius, heightAbove) {
     composeMatrix([x, gy + 0.16, z], 0, -Math.PI / 2, 0, radius * shrink),
     { alpha, unlit: true, doubleSide: true });
 }
-
 function drawPlayer() {
   if (roverState.active) return;
   const p = player;
@@ -2515,7 +2425,6 @@ function drawPlayer() {
   const base = [p.pos[0], p.pos[1] + bob, p.pos[2]];
   const lean = p.gliding ? 1.15 : clamp(p.speed2d / 10.5, 0, 1) * 0.16;
   const swing = p.grounded ? Math.sin(p.runPhase) * clamp(p.speed2d / 6, 0, 1) * 0.75 : 0.35;
-
   const bodyMatrix = composeMatrix(
     [base[0], base[1] + 0.78 * squashY, base[2]],
     p.heading, lean, p.gliding ? -inputAxes().x * 0.4 : 0,
@@ -2529,7 +2438,6 @@ function drawPlayer() {
   ];
   renderer.draw(playerMesh.head,
     composeMatrix(headPos, p.heading, lean * 0.7, 0, [squashXZ, squashY, squashXZ]));
-
   const side = [Math.cos(p.heading), -Math.sin(p.heading)];
   const shoulderY = base[1] + 1.42 * squashY;
   const armSwing = p.gliding ? 0 : swing;
@@ -2550,7 +2458,6 @@ function drawPlayer() {
     [base[0] + side[0] * 0.17, hipY, base[2] + side[1] * 0.17],
     p.heading, p.gliding ? 0.4 : swing, 0,
   ));
-
   if (p.gliding) {
     const wingPos = [
       base[0] - Math.sin(p.heading) * 0.15,
@@ -2562,7 +2469,6 @@ function drawPlayer() {
   }
   drawShadow(p.pos[0], p.pos[2], 0.85, p.pos[1] - groundHeight(p.pos[0], p.pos[2]));
 }
-
 function drawRover() {
   const r = roverState;
   const pitch = clamp((groundHeight(
@@ -2587,16 +2493,13 @@ function drawRover() {
   }
   drawShadow(r.pos[0], r.pos[2], 2.1, r.pos[1] - groundHeight(r.pos[0], r.pos[2]));
 }
-
 function render(env) {
   const cam = camera.pos;
   renderer.beginFrame(env, cam, camera.yaw, camera.viewPitch ?? camera.pitch, camera.fov);
-
   const savedFog = env.fogDensity;
   env.fogDensity = 0;
   renderer.draw(skyMesh, composeMatrix(cam, 0, 0, 0), { unlit: true, doubleSide: true });
   env.fogDensity = savedFog;
-
   const sunPos = [
     cam[0] + env.sunDir[0] * 640,
     cam[1] + env.sunDir[1] * 640,
@@ -2633,15 +2536,12 @@ function render(env) {
     });
     renderer.drawPoints(starPts);
   }
-
   renderer.draw(staticMesh, composeMatrix([0, 0, 0], 0, 0, 0));
-
   for (const cloud of clouds) {
     renderer.draw(cloud.mesh,
       composeMatrix([cloud.x, cloud.y, cloud.z], 0, 0, 0, cloud.scale),
       { alpha: 0.94 - env.night * 0.62 });
   }
-
   const millBase = [-40, groundHeight(-40, 12), 12];
   const bladeCentre = [
     millBase[0] + Math.sin(0.7) * 2.15,
@@ -2650,19 +2550,16 @@ function render(env) {
   ];
   renderer.draw(bladesGl,
     composeMatrix(bladeCentre, 0.7, 0, state.time * (0.55 + windmillBoost * 0.85)));
-
   const crystalY = LAKE.waterY + 3.1 + Math.sin(state.time * 0.9) * 0.35;
   renderer.draw(crystalGl,
     composeMatrix([LAKE.x, crystalY, LAKE.z], state.time * 0.45, 0, 0));
   drawShadow(LAKE.x, LAKE.z, 2.4, 3);
-
   const elderY = groundHeight(2, 34);
   renderer.draw(elderGl, composeMatrix(
     [2, elderY + Math.sin(state.time * 1.6) * 0.05, 34],
     Math.atan2(player.pos[0] - 2, player.pos[2] - 34), 0, 0,
   ));
   drawShadow(2, 34, 0.9, 0);
-
   const obT = onboardTarget();
   const step = obT || LANDMARKS[state.questIndex];
   if (step) {
@@ -2670,13 +2567,11 @@ function render(env) {
     renderer.draw(markerGl, composeMatrix([step.x, my, step.z], state.time * 1.8, 0, 0, 0.62),
       { alpha: 0.95 });
   }
-
   SHARDS.forEach((s, i) => {
     if (state.shardsTaken.has(i)) return;
     const sy = groundHeight(s.x, s.z) + s.lift + Math.sin(state.time * 2 + i * 1.7) * 0.22;
     renderer.draw(shardGl, composeMatrix([s.x, sy, s.z], state.time * 2.2 + i, 0, 0));
   });
-
   if (race.active) {
     GATES.forEach((g, i) => {
       const gy = groundHeight(g.x, g.z);
@@ -2687,7 +2582,6 @@ function render(env) {
         { alpha: i === race.gateIndex ? 1 : 0.75 });
     });
   }
-
   for (const b of balloons) {
     const a = state.time * b.speed + b.phase;
     const bx = b.cx + Math.cos(a) * b.r;
@@ -2696,7 +2590,6 @@ function render(env) {
     renderer.draw(b.mesh, composeMatrix([bx, by, bz], -a, 0, Math.sin(state.time * 0.5 + b.phase) * 0.04));
     drawShadow(bx, bz, 3.2, by - groundHeight(bx, bz));
   }
-
   if (env.night > 0.4) {
     const attuned = attunedMoonIndex();
     MOONSHARDS.forEach((s, i) => {
@@ -2708,7 +2601,6 @@ function render(env) {
         { alpha: clamp((env.night - 0.4) / 0.3, 0, 1) * (isNext ? 1 : 0.5) });
     });
   }
-
   if (env.night > 0.3) {
     const lampY = Math.max(groundHeight(-98, -96), 1.2) + 16.4;
     let beamYaw = state.time * 0.32;
@@ -2733,14 +2625,12 @@ function render(env) {
       composeMatrix([-98, lampY, -96], beamYaw + Math.PI, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
       { alpha: 0.13 * env.night, unlit: true, doubleSide: true });
   }
-
   drawRound2(env);
   drawToys();
   drawRover();
   drawPlayer();
   renderer.drawPoints(particleBuffer());
 }
-
 let hudTimer = 0;
 function updateHud(dt, env) {
   if (state.toastTimer > 0) {
@@ -2764,11 +2654,9 @@ function updateHud(dt, env) {
       el.combo.classList.remove('show');
     }
   }
-
   hudTimer -= dt;
   if (hudTimer > 0) return;
   hudTimer = 0.12;
-
   const focus = focusPos();
   el.place.textContent = placeNameAt(focus[0], focus[2]);
   const hours = Math.floor(state.timeOfDay * 24);
@@ -2799,7 +2687,6 @@ function updateHud(dt, env) {
   const landmarksDone = clamp(state.questIndex - 1, 0, 5);
   el.landmarks.textContent = `${landmarksDone} / 5`;
   el.score.textContent = String(state.score);
-
   const obT = onboardTarget();
   const step = LANDMARKS[state.questIndex];
   if (obT) {
@@ -2819,19 +2706,16 @@ function updateHud(dt, env) {
       : 'Free roam, champion. Chase gates and beat your best!';
     el.questDist.textContent = race.best ? `Grand Prix best ${formatTime(race.best)}` : 'G — Grand Prix time trial';
   }
-
   const fwd = forwardFromYawPitch(camera.yaw, 0);
   const bearing = (Math.atan2(fwd[0], -fwd[2]) * 180) / Math.PI;
   const pxPerDeg = 48 / 45;
   const offset = 66 - ((bearing + 360) % 360) * pxPerDeg - 384;
   el.compassStrip.style.transform = `translateX(${offset}px)`;
-
   if (race.active) {
     el.raceTime.textContent = formatTime(race.elapsed);
     el.raceGate.textContent = `Gate ${Math.min(race.gateIndex + 1, 8)} / 8` +
       (race.best ? ` · best ${formatTime(race.best)}` : '');
   }
-
   const showSpeedo = roverState.active || player.gliding;
   el.speedo.classList.toggle('show', showSpeedo);
   if (showSpeedo) {
@@ -2842,7 +2726,6 @@ function updateHud(dt, env) {
       ? (roverState.driftCharge >= 1.35 ? 'BLUE TURBO READY!' : roverState.driftCharge >= 0.65 ? 'MINI-TURBO READY' : 'DRIFTING…')
       : player.gliding ? 'GLIDING' : '';
   }
-
   const attuned = attunedMoonIndex();
   const showSong = env.night > 0.45 && attuned >= 0;
   el.songCard.classList.toggle('show', showSong);
@@ -2866,19 +2749,16 @@ function updateHud(dt, env) {
       `♪ Encore #${state.encore} ${encoreModifier().name} · ${formatTime(Math.max(0, state.time - state.runStart))}` +
       (state.runBest ? ` · best ${formatTime(state.runBest)}` : '');
   }
-
   if ((state.frameCount = (state.frameCount || 0) + 1)
       % PERF_TIERS[state.perfTier].mapEvery === 0 || state.mapOpen) {
     drawMap(el.minimap, minimapBase, false);
   }
   if (state.mapOpen) drawMap(el.bigmap, bigmapBase, true);
-
   if (state.perfOpen) {
     const st = renderer.stats();
     el.perf.innerHTML = `${fpsLabel()} · frame ${state.frameMs.toFixed(1)} ms · tier ${PERF_TIERS[state.perfTier].name} (O)<br>${st.drawCalls} draw calls · ${(st.triangles / 1000).toFixed(0)}k tris/frame`;
   }
 }
-
 function ambientWorld(dt, env) {
   for (const cloud of clouds) {
     cloud.x += cloud.drift * dt;
@@ -2931,17 +2811,14 @@ function ambientWorld(dt, env) {
     aurora: env.night > 0.5 && state.moonTaken.size >= 4,
   });
 }
-
 let lastStamp = performance.now();
 let welcomeShown = false;
-
 function frame(stamp) {
   requestAnimationFrame(frame);
   const rawDt = (stamp - lastStamp) / 1000;
   lastStamp = stamp;
   const dt = clamp(rawDt, 0, 0.05); // delta-time truncation
   sampleFrame(rawDt * 1000, Math.min(Math.max(rawDt, 0.001), 0.25)); // real elapsed, not clamped game dt
-
   const frozen = state.paused || state.helpOpen || state.mapOpen;
   if (!frozen) {
     state.time += dt;
@@ -2950,7 +2827,6 @@ function frame(stamp) {
       state.timeOfDay = (state.timeOfDay + dt / 420) % 1;
       if (state.timeOfDay < prevTime) state.day++;
     }
-
     if (roverState.active) updateRover(dt);
     else updatePlayer(dt);
     updatePickupsAndQuests(dt);
@@ -2973,4 +2849,3 @@ function frame(stamp) {
   updateHud(frozen ? 0 : dt, env); // toast/combo hold while an overlay owns the screen
 }
 requestAnimationFrame(frame);
-

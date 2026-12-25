@@ -11,55 +11,42 @@
     --ink: #17303c;
     --paper: rgba(255, 251, 240, 0.72);
     --accent: #e0643a;
-    --teal: #2e8c8c;
-    --gold: #f2b63c;
-  }
+    --teal: #2e8c8c; --gold: #f2b63c; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #87b8d8; }
   body { font-family: "Segoe UI", "Trebuchet MS", Verdana, sans-serif; color: var(--ink); }
   #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
   #scene:active { cursor: grabbing; }
-
   #hud { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.35s; }
   #hud.hidden { opacity: 0; }
   .card { background: var(--paper); border: 1px solid rgba(23, 48, 60, 0.12); border-radius: 10px; box-shadow: 0 3px 12px rgba(20, 50, 70, 0.16); padding: 5px 9px; }
-
   #titleCard { position: absolute; top: 10px; left: 10px; max-width: 240px; background: rgba(255,251,240,0.5); }
   #placeName { font-size: 13px; font-weight: 800; color: var(--teal); }
   #clockLine { font-size: 11px; opacity: 0.8; white-space: nowrap; }
-
   #compass { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 180px; height: 24px; overflow: hidden; padding: 0; -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
   #compassStrip { position: absolute; top: 7px; left: 0; white-space: nowrap; font-weight: 800; font-size: 12px; }
   #compassStrip span { display: inline-block; width: 48px; text-align: center; }
   #compassStrip .north { color: var(--accent); }
   #compassNeedle { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--accent); }
-
   #statsCard { position: absolute; top: 10px; right: 10px; display: flex; gap: 10px; align-items: center; background: rgba(255,251,240,0.55); }
   .statRow { font-size: 12.5px; font-weight: 800; white-space: nowrap; }
   .statRow .icon { display: inline-block; width: 15px; text-align: center; }
-
   #questCard { position: absolute; left: 10px; bottom: 10px; max-width: 296px; background: rgba(255,251,240,0.62); }
   #questText { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; line-height: 1.3; }
   #questDist { font-size: 11.5px; opacity: 0.8; }
-
   #minimapWrap { position: absolute; right: 10px; bottom: 10px; padding: 3px; background: rgba(255,251,240,0.45); }
   #minimap { width: 94px; height: 94px; display: block; border-radius: 9px; }
-
   #comboPill { position: absolute; bottom: 118px; left: 50%; transform: translateX(-50%) scale(0.9); background: linear-gradient(135deg, #e0643a, #f2b63c); color: #fff; font-weight: 900; font-size: 19px; padding: 7px 20px; border-radius: 999px; box-shadow: 0 8px 24px rgba(224, 100, 58, 0.45); opacity: 0; transition: opacity 0.18s, transform 0.18s; letter-spacing: 0.4px; }
   #comboPill.show { opacity: 1; transform: translateX(-50%) scale(1); }
-
   #raceCard { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); text-align: center; display: none; padding: 7px 20px; }
   #raceCard.show { display: block; }
   #raceTime { font-size: 24px; font-weight: 900; font-variant-numeric: tabular-nums; }
   #raceGate { font-size: 12.5px; font-weight: 700; color: var(--teal); }
-
   #toast { position: absolute; bottom: 86px; left: 50%; transform: translate(-50%, 6px); background: rgba(23, 48, 60, 0.66); color: #fff7e8; font-size: 13px; font-weight: 700; padding: 6px 14px; border-radius: 999px; opacity: 0; transition: all 0.3s; max-width: 62vw; text-align: center; line-height: 1.35; pointer-events: none; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
-
   #prompt { position: absolute; bottom: 24%; left: 50%; transform: translateX(-50%); background: rgba(255, 251, 240, 0.95); border-radius: 999px; padding: 7px 18px; font-weight: 800; font-size: 14.5px; display: none; box-shadow: 0 6px 18px rgba(20,50,70,0.25); }
   #prompt.show { display: block; }
   #prompt b { color: var(--accent); }
-
   #speedo { position: absolute; right: 118px; bottom: 14px; text-align: right; display: none; }
   #speedo.show { display: block; }
   #speedVal { font-size: 26px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -67,7 +54,6 @@
   #nitroBar { width: 92px; height: 9px; border-radius: 5px; background: rgba(23,48,60,0.2); margin-top: 6px; overflow: hidden; }
   #nitroFill { height: 100%; width: 100%; background: linear-gradient(90deg, #2e8c8c, #57c8e8); border-radius: 5px; }
   #driftLabel { font-size: 12px; font-weight: 900; color: var(--accent); height: 15px; letter-spacing: 1px; }
-
   .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(18, 38, 52, 0.45); pointer-events: auto; }
   .overlay.show { display: flex; }
   .panel { background: var(--paper); border-radius: 20px; padding: 28px 34px; max-width: 620px; width: min(92vw, 620px); max-height: 88vh; overflow: auto; box-shadow: 0 24px 60px rgba(10, 30, 45, 0.4); }
@@ -77,12 +63,10 @@
   .keys b { display: inline-block; min-width: 74px; color: var(--accent); font-weight: 900; }
   .panel .closeHint { margin-top: 14px; font-size: 13px; opacity: 0.7; font-weight: 700; }
   #bigmap { display: block; margin: 8px auto; border-radius: 12px; max-width: 100%; }
-
   #runPill { position: absolute; top: 104px; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 900; font-variant-numeric: tabular-nums; padding: 5px 16px; border-radius: 999px; color: var(--teal); }
   body.night #runPill { color: #7fe3e0; }
   #perfCard { position: absolute; left: 16px; top: 148px; font-size: 12.5px; font-weight: 700; display: none; font-variant-numeric: tabular-nums; line-height: 1.6; max-width: 520px; }
   #perfCard.show { display: block; }
-
   body.night .card { background: rgba(16, 28, 46, 0.78); color: #e8eef8; border-color: rgba(180,205,240,0.22); }
   body.night #titleCard, body.night #statsCard, body.night #questCard, body.night #songCard, body.night #settingsCard, body.night #minimapWrap { background: rgba(13, 22, 44, 0.84); color: #eef3ff; }
   body.night #placeName { color: #7fd8d0; }
@@ -97,9 +81,7 @@
   body.hud-idle #questCard { opacity: 0.28; transform: translateY(14px) scale(0.94); transform-origin: bottom left; }
   body.hud-idle #compass { opacity: 0.45; }
   #songCard {
-    position: absolute; top: 42px; left: 50%; transform: translateX(-50%);
-    display: none; text-align: center; padding: 3px 11px 4px; background: rgba(255,251,240,0.6);
-  }
+    position: absolute; top: 42px; left: 50%; transform: translateX(-50%); display: none; text-align: center; padding: 3px 11px 4px; background: rgba(255,251,240,0.6); }
   #songCard.show { display: block; }
   #songTitle { font-size: 12px; font-weight: 900; letter-spacing: 0.3px; }
   #songTitle .next { color: var(--teal); }
@@ -107,34 +89,23 @@
   #songPips { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
   .songPip {
     width: 14px; height: 14px; border-radius: 50%; font-size: 9.5px; font-weight: 900;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(23,48,60,0.14); color: rgba(23,48,60,0.55);
-  }
+    display: flex; align-items: center; justify-content: center; background: rgba(23,48,60,0.14); color: rgba(23,48,60,0.55); }
   body.night .songPip { background: rgba(232,238,248,0.3); color: rgba(238,243,255,0.92); }
   .songPip.done, body.night .songPip.done { background: var(--teal); color: #fff; }
   .songPip.now {
-    background: var(--gold); color: #17303c; transform: scale(1.22);
-    box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8);
-  }
+    background: var(--gold); color: #17303c; transform: scale(1.22); box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8); }
   body.hud-idle #songCard { opacity: 0.55; }
   #settingsCard {
-    position: absolute; top: 44px; right: 10px; display: flex; align-items: center;
-    padding: 2px; pointer-events: auto; background: rgba(255,251,240,0.45);
-  }
+    position: absolute; top: 44px; right: 10px; display: flex; align-items: center; padding: 2px; pointer-events: auto; background: rgba(255,251,240,0.45); }
   #settingsCard button {
-    font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 3px 10px;
-    background: rgba(23,48,60,0.12); color: inherit; font-weight: 900;
-  }
+    font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 3px 10px; background: rgba(23,48,60,0.12); color: inherit; font-weight: 900; }
   body.night #settingsCard button { background: rgba(232,238,248,0.18); }
   body.hud-idle #settingsCard { opacity: 0.35; }
-  #flash { position:absolute; inset:0; pointer-events:none; opacity:0;
-    background:radial-gradient(ellipse at center, rgba(127,227,224,0.55) 0%, rgba(242,182,60,0.28) 42%, transparent 72%); }
+  #flash { position:absolute; inset:0; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center, rgba(127,227,224,0.55) 0%, rgba(242,182,60,0.28) 42%, transparent 72%); }
   #songCard.pulse { animation:songPulse .65s ease-out; }
   @keyframes songPulse { 0%{transform:translateX(-50%) scale(1.14); box-shadow:0 0 0 6px rgba(127,227,224,.55),0 0 34px rgba(127,227,224,.9);} 100%{transform:translateX(-50%) scale(1);} }
   #requestPill {
-    position: absolute; left: 10px; bottom: 76px; max-width: 264px;
-    font-size: 12px; font-weight: 800; line-height: 1.35; color: var(--accent);
-  }
+    position: absolute; left: 10px; bottom: 76px; max-width: 264px; font-size: 12px; font-weight: 800; line-height: 1.35; color: var(--accent); }
   body.night #requestPill { color: #f2b63c; }
   body.hud-idle #requestPill { opacity: 0.2; }
   #styleRank { color: var(--accent); font-size: 16px; display: inline-block; }
@@ -143,7 +114,6 @@
   /* round9 HUD stacking: race card, song card, run pill and toast
      never sit on top of each other */
   body.racing #songCard { top: 104px; }
-  
   #runPill { top: 76px; right: 10px; left: auto; transform: none; font-size: 11.5px; padding: 3px 10px; }
   body.night #styleRank { color: #f2b63c; }
   #hud:has(.overlay.show) #toast, #hud:has(.overlay.show) #runPill,
@@ -151,27 +121,22 @@
   #hud:has(.overlay.show) #raceCard, #hud:has(.overlay.show) #comboPill,
   #hud:has(.overlay.show) #prompt { opacity: 0 !important; }
   #vignette {
-    position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%);
-  }
+    position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%); }
 </style>
 </head>
 <body>
 <canvas id="scene"></canvas>
 <div id="vignette"></div>
 <div id="flash"></div>
-
 <div id="hud">
   <div id="titleCard" class="card">
     <div id="placeName">Dawnwind Village</div>
     <div id="clockLine">Morning · Day 1</div>
   </div>
-
   <div id="compass" class="card">
     <div id="compassStrip"></div>
     <div id="compassNeedle"></div>
   </div>
-
   <div id="statsCard" class="card">
     <div class="statRow"><span class="icon">★</span><span id="shardCount">0 / 12</span></div>
     <div class="statRow"><span class="icon">⚑</span><span id="landmarkCount">0 / 5</span></div>
@@ -179,46 +144,36 @@
     <div class="statRow" id="styleRow" style="display:none"><span class="icon">★</span>Style <span id="styleRank">D</span></div>
     <div class="statRow" id="moonRow" style="display:none"><span class="icon">☾</span><span id="moonCount">0 / 8</span></div>
   </div>
-
   <div id="questCard" class="card">
     <div id="questText">Speak with Elder Rowan beneath the great oak.</div>
     <div id="questDist"></div>
   </div>
-
   <div id="minimapWrap" class="card">
     <canvas id="minimap" width="156" height="156"></canvas>
   </div>
-
   <div id="comboPill">COMBO ×2</div>
-
   <div id="songCard" class="card">
     <div id="songTitle">♪ Moonshard song</div>
     <div id="songPips"></div>
   </div>
-
   <div id="settingsCard" class="card">
     <button id="muteBtn" title="Mute / unmute (V)">🔊</button>
   </div>
-
   <div id="raceCard" class="card">
     <div id="raceTime">0:00.0</div>
     <div id="raceGate">Gate 1 / 8</div>
   </div>
-
   <div id="toast"></div>
   <div id="prompt"></div>
-
   <div id="speedo" class="card">
     <div id="speedVal">0</div>
     <div id="speedUnit">KM/H</div>
     <div id="driftLabel"></div>
     <div id="nitroBar"><div id="nitroFill"></div></div>
   </div>
-
   <div id="runPill" class="card" style="display:none"></div>
   <div id="requestPill" class="card" style="display:none"></div>
   <div id="perfCard" class="card"></div>
-
   <div id="helpOverlay" class="overlay">
     <div class="panel">
       <h2>Welcome to Dawnwind Valley</h2>
@@ -265,7 +220,6 @@
       <div class="closeHint">Press H or Esc to close</div>
     </div>
   </div>
-
   <div id="mapOverlay" class="overlay">
     <div class="panel">
       <h2>Dawnwind Valley</h2>
@@ -273,7 +227,6 @@
       <div class="closeHint">Press M or Esc to close · gold star = quest · dots = shards</div>
     </div>
   </div>
-
   <div id="endingOverlay" class="overlay">
     <div class="panel" style="text-align:center">
       <h2>★ Dawnwind Champion ★</h2>
@@ -287,7 +240,6 @@
       <div class="closeHint">Esc — keep roaming · Encore resets the run with a new song order + timer, keeps settings &amp; bests</div>
     </div>
   </div>
-
   <div id="pauseOverlay" class="overlay">
     <div class="panel" style="text-align:center">
       <h2>Paused</h2>
@@ -296,7 +248,6 @@
     </div>
   </div>
 </div>
-
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

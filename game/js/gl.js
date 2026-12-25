@@ -7,7 +7,6 @@ import {
   matPerspective,
   viewMatrix,
 } from './math.js';
-
 const GRADE_GLSL = `
 vec3 gradeColor(vec3 col, float nightAmt) {
   vec3 over = max(col - 0.75, 0.0);
@@ -21,7 +20,6 @@ vec3 gradeColor(vec3 col, float nightAmt) {
   return clamp(col + warmHi + coolLo, 0.0, 1.0);
 }
 `;
-
 const VERT_SRC = `
 attribute vec3 aPos;
 attribute vec3 aNormal;
@@ -46,7 +44,6 @@ void main() {
   gl_Position = uMvp * vec4(aPos, 1.0);
 }
 `;
-
 const FRAG_SRC = `
 precision mediump float;
 varying vec3 vNormal;
@@ -71,10 +68,8 @@ void main() {
   vec3 toFrag = vWorld - uCamPos;
   float viewDist = length(toFrag);
   vec3 viewDir = toFrag / max(viewDist, 0.0001);
-
   vec3 col;
   float outAlpha = uAlpha;
-
   if (uUnlit > 0.5) {
     col = vColor.rgb;
     if (uAlpha < 0.8 && vColor.a < 0.05) {
@@ -87,30 +82,24 @@ void main() {
     vec3 n = normalize(vNormal);
     float ndotl = dot(n, uSunDir);
     float sunVis = smoothstep(-0.22, 0.10, uSunElev);
-
     float sunWrap = clamp((ndotl + 0.24) / 1.24, 0.0, 1.0);
     float sunKey = sunWrap * (0.55 + 0.45 * sunWrap) * vCloudShade;
     vec3 warmSun = uSunColor * mix(vec3(1.38, 1.22, 1.02), vec3(1.0), uNight);
-
     float hemi = n.y * 0.5 + 0.5;
     float ao = mix(0.74, 1.0, smoothstep(-0.45, 0.75, n.y));
     float backAO = mix(0.88, 1.0, smoothstep(-0.55, 0.35, ndotl));
     vec3 skyAmb = uSkyAmbient * mix(vec3(0.92, 0.98, 1.08), vec3(1.0), uNight);
     vec3 gndAmb = uGroundAmbient * vec3(1.02, 0.96, 0.88);
     vec3 ambient = mix(gndAmb, skyAmb, hemi) * ao * backAO;
-
     float bounce = max(-ndotl, 0.0) * 0.14 * sunVis;
     ambient += (gndAmb * 0.7 + uFogColor * 0.2) * bounce;
-
     float moonDiff = max(dot(n, uMoonDir), 0.0) * uNight;
     vec3 moonLight = vec3(0.34, 0.42, 0.60) * moonDiff;
-
     vec3 vToCam = -viewDir;
     float ndotv = max(dot(n, vToCam), 0.0);
     float fres = 1.0 - ndotv;
     float fres3 = fres * fres * fres;
     float rim = fres3 * (0.28 + 0.72 * max(ndotl, 0.0)) * 0.18 * sunVis;
-
     vec3 halfVec = normalize(uSunDir + vToCam);
     float nh = max(dot(n, halfVec), 0.0);
     float nh2 = nh * nh;
@@ -118,16 +107,13 @@ void main() {
     float nh16 = nh4 * nh4 * nh4 * nh4;
     float isWater = step(0.985, n.y) * step(vColor.r * 1.18, vColor.b) * step(vWorld.y, 2.5);
     float spec = (nh16 * 0.10 + isWater * (nh4 * 0.35 + nh16 * nh16 * 1.6)) * sunVis;
-
     vec3 lit = vColor.rgb * (ambient + warmSun * sunKey + moonLight);
     lit += (warmSun * 0.85 + skyAmb * 0.3) * rim;
     lit += warmSun * spec;
     lit = mix(lit, mix(uFogColor, uSkyAmbient * 1.35, 0.35), isWater * fres3 * 0.30);
-
     lit += vColor.rgb * vColor.a * (0.22 + 1.65 * uNight);
     col = lit;
   }
-
   float d = viewDist * uFogDensity;
   float hAtten = mix(0.92, 0.55, clamp((vWorld.y - 4.0) * 0.015, 0.0, 1.0));
   float farBoost = smoothstep(150.0, 340.0, viewDist) * 0.20;
@@ -135,7 +121,6 @@ void main() {
   fogAmt *= 1.0 - clamp(vColor.a * 0.25, 0.0, 0.42);
   float celestial = step(0.5, uUnlit) * step(0.8, vColor.a) * step(300.0, viewDist);
   fogAmt *= (1.0 - celestial);
-
   float sunDot = max(dot(viewDir, uSunDir), 0.0);
   float s2 = sunDot * sunDot;
   float s4 = s2 * s2;
@@ -144,11 +129,9 @@ void main() {
   vec3 sunTint = uSunColor * vec3(1.5, 1.15, 0.78);
   vec3 fogCol = uFogColor + sunTint * s4 * 0.42 * sunVisF + sunTint * (0.12 + 0.28 * s2) * lowSun;
   col = mix(col, fogCol, clamp(fogAmt, 0.0, 1.0));
-
   gl_FragColor = vec4(gradeColor(col, uNight), outAlpha);
 }
 `;
-
 const SKY_VERT = `
 attribute vec3 aPos;
 uniform mat4 uMvp;
@@ -160,7 +143,6 @@ void main() {
   gl_Position = uMvp * vec4(aPos, 1.0);
 }
 `;
-
 const SKY_FRAG = `
 precision mediump float;
 varying vec3 vWorld;
@@ -176,17 +158,14 @@ ${GRADE_GLSL}
 void main() {
   vec3 dir = normalize(vWorld - uCamPos);
   float h = clamp(dir.y, 0.0, 1.0);
-
   vec3 topCol = uSkyTop;
   vec3 zenithCol = topCol * mix(vec3(0.76, 0.86, 1.06), vec3(0.82, 0.88, 1.02), uNight);
   vec3 sky = mix(uFogColor, topCol, pow(h, 0.36));
   sky = mix(sky, zenithCol, h * h * 0.65);
-
   float horizonBand = exp(-abs(dir.y) * 8.5);
   float sunVis = smoothstep(-0.24, 0.12, uSunElev);
   float lowSun = smoothstep(-0.22, 0.12, uSunElev) * (1.0 - smoothstep(0.18, 0.72, uSunElev));
   vec3 sunTint = uSunColor * vec3(1.5, 1.15, 0.78);
-
   float sunDot = max(dot(dir, uSunDir), 0.0);
   float s2 = sunDot * sunDot;
   float s4 = s2 * s2;
@@ -195,11 +174,9 @@ void main() {
   float s32 = s16 * s16;
   float s64 = s32 * s32;
   float s128 = s64 * s64;
-
   sky += sunTint * (s4 * 0.30 * horizonBand + s4 * 0.12) * sunVis;
   sky += sunTint * horizonBand * (0.12 + 0.28 * s2) * lowSun;
   sky += (uSunColor * 1.45 + vec3(0.28, 0.22, 0.12)) * (s32 * 0.42 + s128 * 0.85) * smoothstep(-0.14, 0.08, uSunElev);
-
   if (uNight > 0.05) {
     float moonDot = max(dot(dir, uMoonDir), 0.0);
     float m2 = moonDot * moonDot;
@@ -207,13 +184,10 @@ void main() {
     float m32 = m8 * m8 * m8 * m8;
     sky += vec3(0.22, 0.30, 0.48) * (m8 * 0.18 + m32 * 0.45) * uNight;
   }
-
   sky = mix(sky, uFogColor * 0.78, smoothstep(0.0, -0.25, dir.y));
-
   gl_FragColor = vec4(gradeColor(sky, uNight), 1.0);
 }
 `;
-
 const POINT_VERT = `
 attribute vec3 aPos;
 attribute vec4 aColor;
@@ -227,7 +201,6 @@ void main() {
   gl_Position = clip;
 }
 `;
-
 const POINT_FRAG = `
 precision mediump float;
 varying vec4 vColor;
@@ -240,7 +213,6 @@ void main() {
   gl_FragColor = vec4(vColor.rgb, vColor.a * fall);
 }
 `;
-
 function compileShader(gl, type, src) {
   const shader = gl.createShader(type);
   gl.shaderSource(shader, src);
@@ -250,7 +222,6 @@ function compileShader(gl, type, src) {
   }
   return shader;
 }
-
 function linkProgram(gl, vertSrc, fragSrc) {
   const prog = gl.createProgram();
   gl.attachShader(prog, compileShader(gl, gl.VERTEX_SHADER, vertSrc));
@@ -273,18 +244,15 @@ function linkProgram(gl, vertSrc, fragSrc) {
   }
   return { prog, uniforms, attribs };
 }
-
 export class MeshBuilder {
   constructor() {
     this.pos = [];
     this.nor = [];
     this.col = [];
   }
-
   get vertexCount() {
     return this.pos.length / 3;
   }
-
   tri(a, b, c, color, glow = 0) {
     const ux = b[0] - a[0];
     const uy = b[1] - a[1];
@@ -305,12 +273,10 @@ export class MeshBuilder {
       this.col.push(color[0], color[1], color[2], glow);
     }
   }
-
   quad(a, b, c, d, color, glow = 0) {
     this.tri(a, b, c, color, glow);
     this.tri(a, c, d, color, glow);
   }
-
   add(other, matrix) {
     const p = other.pos;
     const n = other.nor;
@@ -325,11 +291,9 @@ export class MeshBuilder {
     }
     return this;
   }
-
   place(other, pos, yaw = 0, pitch = 0, roll = 0, scale = 1) {
     return this.add(other, composeMatrix(pos, yaw, pitch, roll, scale));
   }
-
   box(cx, cy, cz, sx, sy, sz, color, glow = 0) {
     const x0 = cx - sx / 2;
     const x1 = cx + sx / 2;
@@ -345,7 +309,6 @@ export class MeshBuilder {
     this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], color, glow);
     return this;
   }
-
   roof(cx, cy, cz, sx, sy, sz, color, glow = 0) {
     const x0 = cx - sx / 2;
     const x1 = cx + sx / 2;
@@ -358,7 +321,6 @@ export class MeshBuilder {
     this.tri([x1, cy, z1], [x0, cy, z1], [cx, yt, z1], color, glow);
     return this;
   }
-
   cone(cx, cy, cz, radius, height, segments, color, glow = 0) {
     const apex = [cx, cy + height, cz];
     for (let i = 0; i < segments; i++) {
@@ -371,7 +333,6 @@ export class MeshBuilder {
     }
     return this;
   }
-
   cylinder(cx, cy, cz, rBottom, rTop, height, segments, color, glow = 0) {
     const y0 = cy;
     const y1 = cy + height;
@@ -388,7 +349,6 @@ export class MeshBuilder {
     }
     return this;
   }
-
   sphere(cx, cy, cz, radius, rings, segments, color, glow = 0, squashY = 1) {
     const point = (ring, seg) => {
       const phi = (ring / rings) * Math.PI;
@@ -412,7 +372,6 @@ export class MeshBuilder {
     }
     return this;
   }
-
   octahedron(cx, cy, cz, radius, stretchY, color, glow = 0) {
     const top = [cx, cy + radius * stretchY, cz];
     const bot = [cx, cy - radius * stretchY, cz];
@@ -429,7 +388,6 @@ export class MeshBuilder {
     }
     return this;
   }
-
   ring(cx, cy, cz, rInner, rOuter, segments, color, glow = 0) {
     for (let i = 0; i < segments; i++) {
       const a0 = (i / segments) * Math.PI * 2;
@@ -442,7 +400,6 @@ export class MeshBuilder {
     }
     return this;
   }
-
   disc(cx, cy, cz, radius, segments, color, glow = 0) {
     for (let i = 0; i < segments; i++) {
       const a0 = (i / segments) * Math.PI * 2;
@@ -457,7 +414,6 @@ export class MeshBuilder {
     }
     return this;
   }
-
   build(gl) {
     const make = (data, itemSize) => {
       const buf = gl.createBuffer();
@@ -473,7 +429,6 @@ export class MeshBuilder {
     };
   }
 }
-
 export class Renderer {
   constructor(canvas) {
     const gl = canvas.getContext('webgl', {
@@ -509,7 +464,6 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
   }
-
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, this.pixelRatioCap || 1.75)
       * (this.renderScale || 1);
@@ -522,14 +476,12 @@ export class Renderer {
     this.aspect = w / Math.max(h, 1);
     this.gl.viewport(0, 0, w, h);
   }
-
   _useProgram(prog) {
     if (this._activeProg !== prog) {
       this.gl.useProgram(prog);
       this._activeProg = prog;
     }
   }
-
   _syncAttribs(activeLocations) {
     const gl = this.gl;
     for (const loc of this._enabledAttribs) {
@@ -545,7 +497,6 @@ export class Renderer {
       }
     }
   }
-
   _deriveEnv(env) {
     const { sunDir, elevation, night } = env;
     const mx = -sunDir[0] * 0.7;
@@ -555,13 +506,11 @@ export class Renderer {
     const moonDir = [mx / mLen, my / mLen, mz / mLen];
     return { elevation, night, moonDir, skyTop: env.skyTop };
   }
-
   stats() {
     return { drawCalls: this._lastDrawCalls, triangles: this._lastTriangles,
       pixels: this.canvas.width * this.canvas.height,
       width: this.canvas.width, height: this.canvas.height };
   }
-
   beginFrame(env, camPos, yaw, pitch, fov) {
     const gl = this.gl;
     this._lastDrawCalls = this.drawCalls;
@@ -584,20 +533,17 @@ export class Renderer {
     gl.disable(gl.BLEND);
     gl.depthMask(true);
   }
-
   draw(mesh, model, options = {}) {
     const gl = this.gl;
     const alpha = options.alpha === undefined ? 1 : options.alpha;
     const env = this.env;
     const derived = this._derived || this._deriveEnv(env);
     const mvp = matMultiply(this.viewProj, model);
-
     const bind = (loc, entry) => {
       if (loc === undefined || loc < 0) return;
       gl.bindBuffer(gl.ARRAY_BUFFER, entry.buf);
       gl.vertexAttribPointer(loc, entry.itemSize, gl.FLOAT, false, 0, 0);
     };
-
     const isSky = Boolean(options.unlit) && env.fogDensity === 0 && alpha >= 1 && Boolean(options.doubleSide);
     if (isSky) {
       const { prog, uniforms, attribs } = this.sky;
@@ -627,7 +573,6 @@ export class Renderer {
       gl.depthMask(true);
       return;
     }
-
     const { prog, uniforms, attribs } = this.solid;
     this._useProgram(prog);
     if (!this._solidSynced) {
@@ -676,7 +621,6 @@ export class Renderer {
       gl.depthMask(true);
     }
   }
-
   drawPoints(particles) {
     if (!particles.length) return;
     const gl = this.gl;
@@ -698,5 +642,4 @@ export class Renderer {
     gl.depthMask(true);
     gl.disable(gl.BLEND);
   }
-
 }

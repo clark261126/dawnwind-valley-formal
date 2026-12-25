@@ -14,7 +14,6 @@ export class SoundKit {
     this.windGain = null;
     this.ambientTimer = 0;
   }
-
   unlock() {
     if (this.ctx) {
       if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -28,7 +27,6 @@ export class SoundKit {
     this.master.connect(this.ctx.destination);
     this.startWind();
   }
-
   applyGain() {
     if (this.master) this.master.gain.value = this.enabled ? this.volume * 0.625 : 0;
   }
@@ -44,7 +42,6 @@ export class SoundKit {
     try { localStorage.setItem('dawnwind-volume', String(this.volume)); } catch (e) { /* ignore */ }
     return this.volume;
   }
-
   tone(freq, dur, type = 'sine', vol = 0.2, slideTo = null, delay = 0) {
     if (!this.ctx || !this.enabled) return;
     const t0 = this.ctx.currentTime + delay;
@@ -60,7 +57,6 @@ export class SoundKit {
     osc.start(t0);
     osc.stop(t0 + dur + 0.05);
   }
-
   noiseBurst(dur, vol, filterFreq) {
     if (!this.ctx || !this.enabled) return;
     const t0 = this.ctx.currentTime;
@@ -78,7 +74,6 @@ export class SoundKit {
     src.connect(filter).connect(gain).connect(this.master);
     src.start(t0);
   }
-
   startWind() {
     if (!this.ctx) return;
     const len = this.ctx.sampleRate * 2;
@@ -102,13 +97,11 @@ export class SoundKit {
     src.connect(filter).connect(this.windGain).connect(this.master);
     src.start();
   }
-
   setWind(amount) {
     if (this.windGain && this.ctx) {
       this.windGain.gain.setTargetAtTime(0.03 + amount * 0.16, this.ctx.currentTime, 0.25);
     }
   }
-
   setEngine(on, speedRatio) {
     if (!this.ctx) return;
     if (on && !this.engineOsc) {
@@ -129,70 +122,56 @@ export class SoundKit {
         55 + speedRatio * 165, this.ctx.currentTime, 0.08);
     }
   }
-
   jump() {
     this.tone(340, 0.16, 'sine', 0.12, 560);
   }
-
   land() {
     this.noiseBurst(0.12, 0.1, 420);
   }
-
   step() {
     this.noiseBurst(0.05, 0.028, 900);
   }
-
   glideOpen() {
     this.noiseBurst(0.35, 0.14, 1600);
     this.tone(520, 0.3, 'triangle', 0.08, 780);
   }
-
   shard(stepIndex) {
     const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5];
     const freq = scale[Math.min(stepIndex, scale.length - 1)];
     this.tone(freq, 0.5, 'sine', 0.2);
     this.tone(freq * 2, 0.32, 'sine', 0.07);
   }
-
   questDone() {
     const notes = [392, 523.25, 659.25, 783.99];
     notes.forEach((n, i) => this.tone(n, 0.55, 'triangle', 0.16, null, i * 0.11));
   }
-
   gate() {
     this.tone(880, 0.22, 'square', 0.07);
     this.tone(1318.5, 0.34, 'square', 0.06, null, 0.09);
   }
-
   raceStart() {
     [440, 440, 880].forEach((n, i) => this.tone(n, 0.2, 'square', 0.09, null, i * 0.22));
   }
-
   raceFinish() {
     const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
     notes.forEach((n, i) => this.tone(n, 0.5, 'triangle', 0.15, null, i * 0.13));
   }
-
   turbo(blue) {
     this.noiseBurst(0.45, 0.16, blue ? 3200 : 2100);
     this.tone(blue ? 300 : 240, 0.45, 'sawtooth', 0.06, blue ? 980 : 720);
   }
-
   summon() {
     this.tone(196, 0.3, 'triangle', 0.16, 392);
     this.tone(587.33, 0.35, 'triangle', 0.12, null, 0.12);
   }
-
   uiClick() {
     this.tone(660, 0.08, 'sine', 0.08);
   }
-
   birdChirp() {
     const base = 2100 + Math.random() * 900;
     this.tone(base, 0.09, 'sine', 0.035, base * 1.25);
     this.tone(base * 1.1, 0.11, 'sine', 0.03, base * 0.9, 0.13);
   }
-
   resonance(step) {
     const base = 659.25 * Math.pow(1.122, Math.min(step, 7));
     [1, 1.5, 2, 3].forEach((m, i) => this.tone(base * m, 0.7, 'sine', 0.13 - i * 0.02, null, i * 0.07));
@@ -233,7 +212,6 @@ export class SoundKit {
   }
   owl() { this.tone(392, 0.28, 'sine', 0.06, 349); this.tone(392, 0.4, 'sine', 0.055, 330, 0.38); }
   villageMurmur() { this.noiseBurst(0.8, 0.025, 500); this.tone(300 + Math.random() * 200, 0.2, 'triangle', 0.02); }
-
   wrongShard() { // dull two-note 'not yet', clearly unlike the chime
     this.tone(196, 0.22, 'triangle', 0.14, 174);
     this.tone(147, 0.3, 'triangle', 0.12, 131, 0.13);
@@ -256,7 +234,6 @@ export class SoundKit {
   routeBonus() { [1046.5, 1318.5, 1760].forEach((f, i) => this.tone(f, 0.45, 'triangle', 0.12, null, i * 0.06)); this.noiseBurst(0.3, 0.08, 3600); }
   requestDone() { [659.25, 880, 1108.7, 1318.5].forEach((f, i) => this.tone(f, 0.6, 'sine', 0.11, null, i * 0.09)); }
   gust() { this.noiseBurst(1.1, 0.14, 1100); this.tone(196, 0.9, 'sine', 0.06, 392); }
-
   updateAmbient(dt, isDay, opts = {}) {
     if (!this.ctx || !this.enabled) return;
     this.ambientTimer -= dt;
