@@ -301,11 +301,16 @@ for (let i = 0; i < 420; i++) {
 }
 
 const ENV_KEYS = [
-  [0.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22], [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
-  [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffb84e), hex(0x8fb0e0), hex(0x5f7a72), 1.05], [0.38, hex(0x3590dc), hex(0xf6dcb0), hex(0xffcf7a), hex(0x9ab8e4), hex(0x647a68), 1.14],
-  [0.55, hex(0x2a94e0), hex(0xbfe3f2), hex(0xffedb8), hex(0xa8d4f0), hex(0x7a9a68), 1.12], [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
-  [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62], [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
-  [0.94, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22], [1.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
+  [0.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
+  [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
+  [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffb84e), hex(0x8fb0e0), hex(0x5f7a72), 1.05],
+  [0.38, hex(0x3590dc), hex(0xf6dcb0), hex(0xffcf7a), hex(0x9ab8e4), hex(0x647a68), 1.14],
+  [0.55, hex(0x2a94e0), hex(0xbfe3f2), hex(0xffedb8), hex(0xa8d4f0), hex(0x7a9a68), 1.12],
+  [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
+  [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62],
+  [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
+  [0.94, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
+  [1.00, hex(0x16264d), hex(0x33476e), hex(0xaec6ea), hex(0x4a5f8c), hex(0x2b3d42), 0.22],
 ];
 
 function environmentAt(t) {
@@ -447,11 +452,16 @@ function formatTime(seconds) {
 }
 
 const REGIONS = [
-  { name: 'Dawnwind Village', x: VILLAGE.x, z: VILLAGE.z, r: 34 }, { name: 'Mirror Lake', x: LAKE.x, z: LAKE.z, r: 36 },
-  { name: 'Windmill Hill', x: -40, z: 12, r: 30 }, { name: 'Starspire Hill', x: 78, z: -56, r: 36 },
-  { name: 'Mistwood', x: 66, z: 60, r: 48 }, { name: 'Obsidian Crest', x: 30, z: -116, r: 36 },
-  { name: 'Lighthouse Point', x: -98, z: -96, r: 34 }, { name: 'The Bay', x: -30, z: -140, r: 60 },
-  { name: 'Snowpeak', x: 118, z: -118, r: 55 }, { name: 'Emberfall Terrace', x: 104, z: 66, r: 30 },
+  { name: 'Dawnwind Village', x: VILLAGE.x, z: VILLAGE.z, r: 34 },
+  { name: 'Mirror Lake', x: LAKE.x, z: LAKE.z, r: 36 },
+  { name: 'Windmill Hill', x: -40, z: 12, r: 30 },
+  { name: 'Starspire Hill', x: 78, z: -56, r: 36 },
+  { name: 'Mistwood', x: 66, z: 60, r: 48 },
+  { name: 'Obsidian Crest', x: 30, z: -116, r: 36 },
+  { name: 'Lighthouse Point', x: -98, z: -96, r: 34 },
+  { name: 'The Bay', x: -30, z: -140, r: 60 },
+  { name: 'Snowpeak', x: 118, z: -118, r: 55 },
+  { name: 'Emberfall Terrace', x: 104, z: 66, r: 30 },
 ];
 
 function placeNameAt(x, z) {
