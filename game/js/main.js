@@ -305,7 +305,7 @@ const ENV_KEYS = [
   [0.22, hex(0x2c3a5e), hex(0x8a7a8c), hex(0xd9a37a), hex(0x4a5570), hex(0x2c3438), 0.3],
   [0.30, hex(0x4a96d8), hex(0xf8c98a), hex(0xffb84e), hex(0x8fb0e0), hex(0x5f7a72), 1.05],
   [0.38, hex(0x3590dc), hex(0xf6dcb0), hex(0xffcf7a), hex(0x9ab8e4), hex(0x647a68), 1.14],
-  [0.55, hex(0x2a94e0), hex(0xbfe3f2), hex(0xffedb8), hex(0xa8d4f0), hex(0x7a9a68), 1.12],
+  [0.55, hex(0x1f8fe8), hex(0x8fd0f2), hex(0xffedb8), hex(0xa8d4f0), hex(0x7a9a68), 1.12],
   [0.70, hex(0x4a8fd0), hex(0xf0d9a8), hex(0xffe0ae), hex(0x84a2c2), hex(0x55604c), 0.92],
   [0.78, hex(0x5a6ab0), hex(0xf6a45e), hex(0xffa04e), hex(0x6a7098), hex(0x46464a), 0.62],
   [0.85, hex(0x232c52), hex(0x6a5a78), hex(0xc98a7a), hex(0x3d4666), hex(0x272f36), 0.26],
@@ -334,7 +334,7 @@ function environmentAt(t) {
     sunDir,
     elevation,
     night,
-    fogDensity: lerp(0.00105, 0.0021, night),
+    fogDensity: lerp(0.00072, 0.0021, night),
   };
 }
 
@@ -2558,7 +2558,7 @@ function drawShadow(x, z, radius, heightAbove) {
   const shrink = clamp(1 - heightAbove / 26, 0.35, 1);
   const alpha = 0.3 * shrink;
   renderer.draw(shadowGl,
-    composeMatrix([x, gy + 0.07, z], 0, -Math.PI / 2, 0, radius * shrink),
+    composeMatrix([x, gy + 0.16, z], 0, -Math.PI / 2, 0, radius * shrink),
     { alpha, unlit: true, doubleSide: true });
 }
 
@@ -2705,7 +2705,7 @@ function render(env) {
   for (const cloud of clouds) {
     renderer.draw(cloud.mesh,
       composeMatrix([cloud.x, cloud.y, cloud.z], 0, 0, 0, cloud.scale),
-      { alpha: 0.92 });
+      { alpha: 0.92 - env.night * 0.48 });
   }
 
   const millBase = [-40, groundHeight(-40, 12), 12];
@@ -2732,8 +2732,8 @@ function render(env) {
   const obT = onboardTarget();
   const step = obT || LANDMARKS[state.questIndex];
   if (step) {
-    const my = groundHeight(step.x, step.z) + 5.1 + Math.sin(state.time * 2.4) * 0.45;
-    renderer.draw(markerGl, composeMatrix([step.x, my, step.z], state.time * 1.8, 0, 0),
+    const my = groundHeight(step.x, step.z) + 5.9 + Math.sin(state.time * 2.4) * 0.45;
+    renderer.draw(markerGl, composeMatrix([step.x, my, step.z], state.time * 1.8, 0, 0, 0.78),
       { alpha: 0.95 });
   }
 
@@ -2794,10 +2794,10 @@ function render(env) {
     }
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
-      { alpha: 0.34 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.19 * env.night, unlit: true, doubleSide: true });
     renderer.draw(beamGl,
       composeMatrix([-98, lampY, -96], beamYaw + Math.PI, Math.PI / 2 + 0.11, 0, [1, 1, -1]),
-      { alpha: 0.34 * env.night, unlit: true, doubleSide: true });
+      { alpha: 0.19 * env.night, unlit: true, doubleSide: true });
   }
 
   drawRound2(env);

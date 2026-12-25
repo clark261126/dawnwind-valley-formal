@@ -17,7 +17,7 @@ import {
 export const PALETTE = {
   grassLow: hex(0x5d8f4a), grassHigh: hex(0x6fa653), grassWarm: hex(0x8aa254), grassDry: hex(0xbdb45c),
   meadowHigh: hex(0x50834b), forestFloor: hex(0x447e45), sand: hex(0xf7e3ac), sandWet: hex(0xa8d8c4),
-  rock: hex(0x8e91a4), rockWarm: hex(0xa29c98), rockDark: hex(0x575c6e), snow: hex(0xf6f9fd),
+  rock: hex(0xb09a7e), rockWarm: hex(0xc2a37e), rockDark: hex(0x7a6a58), snow: hex(0xf6f9fd),
   snowShade: hex(0xdde8f5), dirt: hex(0xb88b54), dirtCenter: hex(0xcda46e), plaza: hex(0xe1cda2),
   obsidian: hex(0x2c2c38), trunk: hex(0x7a5230), pine: hex(0x256b45), pineLight: hex(0x46a860),
   leaf: hex(0x4f9e4a), autumn: hex(0xe48a38), cream: hex(0xf5e8cc), plaster: hex(0xefd9b6),
@@ -186,7 +186,7 @@ function terrainColor(x, z, h) {
   const crestD = dist2d(x, z, 30, -116);
   c = mixColor(c, PALETTE.obsidian, smoothstep(30, 12, crestD) * 0.85);
 
-  const shoreSand = smoothstep(4.8, 1.7, h);
+  const shoreSand = smoothstep(6.4, 1.9, h);
   c = mixColor(c, PALETTE.sand, shoreSand);
   c = mixColor(c, PALETTE.sandWet, smoothstep(1.9, 0.5, h) * 0.85);
   const lakeD = dist2d(x, z, LAKE.x, LAKE.z);
@@ -404,7 +404,7 @@ function lighthouse() {
     r -= 0.22;
   }
   t.cylinder(0, y, 0, 2.0, 2.0, 0.4, 11, PALETTE.rockDark);
-  t.cylinder(0, y + 0.4, 0, 1.15, 1.15, 1.7, 9, PALETTE.lantern, 1.5);
+  t.cylinder(0, y + 0.4, 0, 1.15, 1.15, 1.7, 9, PALETTE.lantern, 0.85);
   t.cone(0, y + 2.1, 0, 1.7, 1.6, 9, PALETTE.rockDark);
   t.box(0, 1.1, 2.5, 1.0, 2.2, 0.16, PALETTE.woodDark);
   return t;
@@ -688,7 +688,7 @@ export function buildStaticWorld() {
     if (h < 1.4 || distToPaths(x, z) < 2.6) continue;
     if (dist2d(x, z, VILLAGE.x, VILLAGE.z) < 18) continue;
     const dark = dist2d(x, z, 30, -116) < 34;
-    b.place(rock(rng, dark), [x, h - 0.6, z], rng() * Math.PI * 2,
+    b.place(rock(rng, dark), [x, h - 1.15, z], rng() * Math.PI * 2,
       (rng() - 0.5) * 0.4, 0, 0.5 + rng() * 1.9);
     placedRocks++;
   }
@@ -820,7 +820,7 @@ export function cloudMesh(rng) {
   const puffs = 4 + Math.floor(rng() * 3);
   for (let i = 0; i < puffs; i++) {
     t.sphere((i - puffs / 2) * 3.1 + rng() * 1.4, rng() * 0.55, (rng() - 0.5) * 3,
-      2.2 + rng() * 1.8, 5, 8, hex(0xf4f9ff), 0.58, 0.55);
+      2.2 + rng() * 1.8, 5, 8, hex(0xeaf6ff), 0.42, 0.55);
   }
   return t;
 }
@@ -867,6 +867,6 @@ export function moonshardMesh() {
 
 export function beaconBeamMesh() {
   const t = new MeshBuilder();
-  t.cylinder(0, 0, 0, 0.45, 3.4, 48, 12, hex(0xffd98a), 1.5); // beam widens as it sweeps
+  t.cylinder(0, 0, 0, 0.45, 3.4, 48, 12, hex(0xffd98a), 0.9); // beam widens as it sweeps
   return t;
 }
