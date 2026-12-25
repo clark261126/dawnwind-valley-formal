@@ -125,25 +125,20 @@ export class SoundKit {
     if (this.engineOsc) {
       const target = on && this.enabled ? 0.055 : 0;
       this.engineGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
-      this.engineOsc.frequency.setTargetAtTime(
-        55 + speedRatio * 165, this.ctx.currentTime, 0.08);
+      this.engineOsc.frequency.setTargetAtTime( 55 + speedRatio * 165, this.ctx.currentTime, 0.08);
     }
   }
 
-  jump() {
-    this.tone(340, 0.16, 'sine', 0.12, 560);
+  jump() { this.tone(340, 0.16, 'sine', 0.12, 560);
   }
 
-  land() {
-    this.noiseBurst(0.12, 0.1, 420);
+  land() { this.noiseBurst(0.12, 0.1, 420);
   }
 
-  step() {
-    this.noiseBurst(0.05, 0.028, 900);
+  step() { this.noiseBurst(0.05, 0.028, 900);
   }
 
-  glideOpen() {
-    this.noiseBurst(0.35, 0.14, 1600);
+  glideOpen() { this.noiseBurst(0.35, 0.14, 1600);
     this.tone(520, 0.3, 'triangle', 0.08, 780);
   }
 
@@ -159,8 +154,7 @@ export class SoundKit {
     notes.forEach((n, i) => this.tone(n, 0.55, 'triangle', 0.16, null, i * 0.11));
   }
 
-  gate() {
-    this.tone(880, 0.22, 'square', 0.07);
+  gate() { this.tone(880, 0.22, 'square', 0.07);
     this.tone(1318.5, 0.34, 'square', 0.06, null, 0.09);
   }
 
@@ -173,18 +167,15 @@ export class SoundKit {
     notes.forEach((n, i) => this.tone(n, 0.5, 'triangle', 0.15, null, i * 0.13));
   }
 
-  turbo(blue) {
-    this.noiseBurst(0.45, 0.16, blue ? 3200 : 2100);
+  turbo(blue) { this.noiseBurst(0.45, 0.16, blue ? 3200 : 2100);
     this.tone(blue ? 300 : 240, 0.45, 'sawtooth', 0.06, blue ? 980 : 720);
   }
 
-  summon() {
-    this.tone(196, 0.3, 'triangle', 0.16, 392);
+  summon() { this.tone(196, 0.3, 'triangle', 0.16, 392);
     this.tone(587.33, 0.35, 'triangle', 0.12, null, 0.12);
   }
 
-  uiClick() {
-    this.tone(660, 0.08, 'sine', 0.08);
+  uiClick() { this.tone(660, 0.08, 'sine', 0.08);
   }
 
   birdChirp() {
@@ -209,14 +200,12 @@ export class SoundKit {
   moonProximity(level) { // soft ping as you near an attuned shard
     this.tone(880 + level * 440, 0.18, 'sine', 0.03 + level * 0.05);
   }
-  dialTurn() {
-    this.noiseBurst(0.7, 0.1, 700);
+  dialTurn() { this.noiseBurst(0.7, 0.1, 700);
     [220, 330, 440, 660].forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.1, f * 1.5, i * 0.16));
   }
   dialogue() { this.tone(520 + Math.random() * 160, 0.09, 'triangle', 0.07, 640); }
   choice() { this.tone(784, 0.16, 'triangle', 0.1); this.tone(1046.5, 0.22, 'triangle', 0.09, null, 0.08); }
-  windmillCreak() {
-    this.tone(140, 0.8, 'sawtooth', 0.045, 210);
+  windmillCreak() { this.tone(140, 0.8, 'sawtooth', 0.045, 210);
     this.noiseBurst(0.6, 0.07, 900);
     this.tone(196, 0.7, 'triangle', 0.08, 294, 0.25);
   }
@@ -244,8 +233,7 @@ export class SoundKit {
     this.tone(big ? 360 : 480, 0.3, 'triangle', 0.08, big ? 1320 : 1080, 0.05);
     this.noiseBurst(0.18, 0.07, 1400);
   }
-  boostStrip() {
-    this.noiseBurst(0.5, 0.18, 2600);
+  boostStrip() { this.noiseBurst(0.5, 0.18, 2600);
     this.tone(320, 0.45, 'sawtooth', 0.07, 1040);
   }
   boostRing() {

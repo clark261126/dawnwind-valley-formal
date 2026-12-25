@@ -2,26 +2,17 @@
 
 ![Dawnwind Village at morning: windmill, lighthouse, balloon and market](screenshots/01-spawn.jpg)
 
-**A cozy low-poly open world you can play in one sitting.** Glide on
-windmill gusts over a turquoise bay, bounce between mushroom pads and
-glowing rings, drift a rover through the village, and follow the Daily
-Song across five landmarks — from golden morning to a starlit night of
-amber windows and moonshards.
+**A cozy low-poly open world you can play in one sitting.** Glide on windmill gusts over a turquoise bay, bounce between mushroom pads and glowing rings, drift a rover through the village, and follow the Daily Song across five landmarks — from golden morning to a starlit night of amber windows and moonshards.
 
-- **Explore** a hand-built valley: Dawnwind Village, the windmill,
-  lighthouse bay, Mirror Lake, Obsidian Crest and the snow peak.
-- **Glide & race**: thermal rings, a Grand Prix time trial, rover
-  drifting with mini-turbo, and Style ranks from D to S.
-- **Collect & help**: 12 star shards, 8 moonshards, villager
-  commissions and Route Bonuses for clever song routes.
-- **Day to night**: a full cycle with changing light, a lighthouse
-  beam, fireflies and a moon-phase song to complete.
+- **Explore** a hand-built valley: Dawnwind Village, windmill, lighthouse bay, Mirror Lake, Obsidian Crest and the snow peak.
+- **Glide & race**: thermal rings, Grand Prix time trial, rover drifting with mini-turbo, Style ranks D to S.
+- **Collect & help**: 12 star shards, 8 moonshards, villager commissions and Route Bonuses.
+- **Day to night**: full cycle, lighthouse beam, fireflies and a moon-phase song.
 
 ![Midday glide over the bay toward the lighthouse](screenshots/02-aerial.jpg)
 ![Night over the village: amber windows, song route and moonshards](screenshots/03-night.jpg)
 
-Plain static files with a hand-written WebGL engine, procedural valley
-and synthesized sound — zero network requests, no build step.
+Plain static files, hand-written WebGL engine, procedural valley, synthesized sound — zero network, no build step.
 
 Play: serve `game/` with any static server (ES modules need http), e.g.
 `python3 -m http.server -d game`, then open the page in a desktop browser.
