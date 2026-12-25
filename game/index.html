@@ -96,45 +96,26 @@
   body.hud-idle #minimapWrap { opacity: 0.16; }
   body.hud-idle #questCard { opacity: 0.28; transform: translateY(14px) scale(0.94); transform-origin: bottom left; }
   body.hud-idle #compass { opacity: 0.45; }
-  #songCard {
-    position: absolute; top: 42px; left: 50%; transform: translateX(-50%);
-    display: none; text-align: center; padding: 3px 11px 4px; background: rgba(255,251,240,0.6);
-  }
+  #songCard { position: absolute; top: 42px; left: 50%; transform: translateX(-50%); display: none; text-align: center; padding: 3px 11px 4px; background: rgba(255,251,240,0.6); }
   #songCard.show { display: block; }
   #songTitle { font-size: 12px; font-weight: 900; letter-spacing: 0.3px; }
   #songTitle .next { color: var(--teal); }
   body.night #songTitle .next { color: #7fe3e0; }
   #songPips { display: flex; gap: 4px; justify-content: center; margin-top: 3px; }
-  .songPip {
-    width: 14px; height: 14px; border-radius: 50%; font-size: 9.5px; font-weight: 900;
-    display: flex; align-items: center; justify-content: center;
-    background: rgba(23,48,60,0.14); color: rgba(23,48,60,0.55);
-  }
+  .songPip { width: 14px; height: 14px; border-radius: 50%; font-size: 9.5px; font-weight: 900; display: flex; align-items: center; justify-content: center; background: rgba(23,48,60,0.14); color: rgba(23,48,60,0.55); }
   body.night .songPip { background: rgba(232,238,248,0.3); color: rgba(238,243,255,0.92); }
   .songPip.done, body.night .songPip.done { background: var(--teal); color: #fff; }
-  .songPip.now {
-    background: var(--gold); color: #17303c; transform: scale(1.22);
-    box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8);
-  }
+  .songPip.now { background: var(--gold); color: #17303c; transform: scale(1.22); box-shadow: 0 0 0 3px rgba(242,182,60,0.45), 0 0 16px rgba(127,227,224,0.8); }
   body.hud-idle #songCard { opacity: 0.55; }
-  #settingsCard {
-    position: absolute; top: 44px; right: 10px; display: flex; align-items: center;
-    padding: 2px; pointer-events: auto; background: rgba(255,251,240,0.45);
-  }
-  #settingsCard button {
-    font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 3px 10px;
-    background: rgba(23,48,60,0.12); color: inherit; font-weight: 900;
-  }
+  #settingsCard { position: absolute; top: 44px; right: 10px; display: flex; align-items: center; padding: 2px; pointer-events: auto; background: rgba(255,251,240,0.45); }
+  #settingsCard button { font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 3px 10px; background: rgba(23,48,60,0.12); color: inherit; font-weight: 900; }
   body.night #settingsCard button { background: rgba(232,238,248,0.18); }
   body.hud-idle #settingsCard { opacity: 0.35; }
   #flash { position:absolute; inset:0; pointer-events:none; opacity:0;
     background:radial-gradient(ellipse at center, rgba(127,227,224,0.55) 0%, rgba(242,182,60,0.28) 42%, transparent 72%); }
   #songCard.pulse { animation:songPulse .65s ease-out; }
   @keyframes songPulse { 0%{transform:translateX(-50%) scale(1.14); box-shadow:0 0 0 6px rgba(127,227,224,.55),0 0 34px rgba(127,227,224,.9);} 100%{transform:translateX(-50%) scale(1);} }
-  #requestPill {
-    position: absolute; left: 10px; bottom: 76px; max-width: 264px;
-    font-size: 12px; font-weight: 800; line-height: 1.35; color: var(--accent);
-  }
+  #requestPill { position: absolute; left: 10px; bottom: 76px; max-width: 264px; font-size: 12px; font-weight: 800; line-height: 1.35; color: var(--accent); }
   body.night #requestPill { color: #f2b63c; }
   body.hud-idle #requestPill { opacity: 0.2; }
   #styleRank { color: var(--accent); font-size: 16px; display: inline-block; }
@@ -150,10 +131,7 @@
   #hud:has(.overlay.show) #requestPill, #hud:has(.overlay.show) #songCard,
   #hud:has(.overlay.show) #raceCard, #hud:has(.overlay.show) #comboPill,
   #hud:has(.overlay.show) #prompt { opacity: 0 !important; }
-  #vignette {
-    position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%);
-  }
+  #vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 62%, rgba(16, 36, 52, 0.28) 100%); }
 </style>
 </head>
 <body>
@@ -244,24 +222,9 @@
         <div><b>Esc</b> pause / close</div>
         <div><b>H</b> this help</div>
       </div>
-      <p>At night, eight <b>moonshards</b> wake in sequence — follow the
-      fireflies and the song card (order 1–8, next shard, distance, arrow);
-      only the glowing <b>attuned</b> shard collects, others hum “not yet”
-      safely. Chain collects before the song fades to build
-      <b>resonance</b>; four shards wake the aurora. Turn a <b>Moondial</b>
-      (plaza, Starspire) with E to flow time and advance the moon phase.</p>
-      <p>Toys: red <b>bounce mushrooms</b> launch you (hold Space to glide),
-      gold <b>boost strips</b> fling you forward, floating <b>boost rings</b>
-      reward a threaded glider. Talk to villagers (E, then 1/2) — each has a
-      <b>request</b> (+250); while a chain lives the song card names the toy
-      with the smallest detour for a <b>+6 s Route Bonus</b>. Spin the
-      <b>windmill</b> for a gust toward your objective; combo, resonance and
-      requests feed your <b>Style rank</b> (D→S).</p>
-      <p>Replay: the <b>Daily Song</b> seeds today's order from your date.
-      Press <b>N</b> for an <b>Encore run</b> — new seeded order, run timer
-      with saved best, rotating modifier; settings and bests survive.
-      Drifting charges a mini-turbo (release Space after a long slide);
-      thermals lift your glider; combos multiply chained tricks.</p>
+      <p>At night, eight <b>moonshards</b> wake in sequence — follow the fireflies and the song card (order 1–8, next shard, distance, arrow); only the glowing <b>attuned</b> shard collects, others hum “not yet” safely. Chain collects before the song fades to build <b>resonance</b>; four shards wake the aurora. Turn a <b>Moondial</b> (plaza, Starspire) with E to flow time and advance the moon phase.</p>
+      <p>Toys: red <b>bounce mushrooms</b> launch you (hold Space to glide), gold <b>boost strips</b> fling you forward, floating <b>boost rings</b> reward a threaded glider. Talk to villagers (E, then 1/2) — each has a <b>request</b> (+250); while a chain lives the song card names the toy with the smallest detour for a <b>+6 s Route Bonus</b>. Spin the <b>windmill</b> for a gust toward your objective; combo, resonance and requests feed your <b>Style rank</b> (D→S).</p>
+      <p>Replay: the <b>Daily Song</b> seeds today's order from your date. Press <b>N</b> for an <b>Encore run</b> — new seeded order, run timer with saved best, rotating modifier; settings and bests survive. Drifting charges a mini-turbo (release Space after a long slide); thermals lift your glider; combos multiply chained tricks.</p>
       <div class="closeHint">Press H or Esc to close</div>
     </div>
   </div>
