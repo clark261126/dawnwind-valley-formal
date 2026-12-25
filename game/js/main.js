@@ -1684,14 +1684,8 @@ function dirArrow(tx, tz) {
   return arrows[Math.round(((ang / TAU) % 1 + 1) % 1 * 8) % 8];
 }
 
-const DIAL_STOPS = [
-  { t: 0.33, label: 'Dawn' }, { t: 0.55, label: 'Noon' },
-  { t: 0.78, label: 'Dusk' }, { t: 0.96, label: 'Night' },
-];
-const DIALS = [
-  { x: 0, z: 44, name: 'Village Moondial' },
-  { x: 74, z: -50, name: 'Starspire Moondial' },
-];
+const DIAL_STOPS = [{ t: 0.33, label: 'Dawn' }, { t: 0.55, label: 'Noon' }, { t: 0.78, label: 'Dusk' }, { t: 0.96, label: 'Night' }];
+const DIALS = [{ x: 0, z: 44, name: 'Village Moondial' }, { x: 74, z: -50, name: 'Starspire Moondial' }];
 let dialSpin = 0;
 function turnMoondial(dial) {
   if (state.timeShift) {
